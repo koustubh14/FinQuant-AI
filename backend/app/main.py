@@ -16,6 +16,7 @@ from app.data.market_data import YahooProvider
 from app.forecasting.models import MODELS
 from app.rag.schemas import RAGAskRequest, RAGAskResponse
 from app.rag.service import FinancialRAGService
+from app.research.api import router as research_router
 from app.schemas.analysis import AnalysisResult, AnalyzeRequest
 from app.services.analysis import analyze
 from app.services.storage import AnalysisStore
@@ -33,6 +34,7 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )
+app.include_router(research_router)
 capacity = threading.BoundedSemaphore(4)
 
 

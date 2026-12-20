@@ -1,4 +1,13 @@
-import type { Analysis, RAGResponse, RAGStatus, RetrievalStrategy } from '../types'
+import type {
+  Analysis,
+  IndiaCompany,
+  IndiaCorpusStatus,
+  IndiaDocument,
+  IndiaSearchResponse,
+  RAGResponse,
+  RAGStatus,
+  RetrievalStrategy,
+} from '../types'
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {...init, signal: AbortSignal.timeout(180_000)})
   const body = await response.json()
@@ -23,4 +32,25 @@ export const askRag = (
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({ticker, question, top_k, strategy, ...(fiscal_year ? {fiscal_year} : {})}),
+  })
+export const getIndiaCompanies = () =>
+  requestJson<{count: number; companies: IndiaCompany[]}>('/api/research/companies')
+export const getIndiaDocuments = (ticker?: string) =>
+  requestJson<{total: number; documents: IndiaDocument[]}>(
+    `/api/research/documents${ticker ? `?ticker=${encodeURIComponent(ticker)}` : ''}`,
+  )
+export const getIndiaCorpusStatus = () => requestJson<IndiaCorpusStatus>('/api/research/status')
+export const searchIndiaFilings = (payload: {
+  query: string
+  ticker?: string
+  financial_years?: string[]
+  document_types?: string[]
+  reporting_basis?: 'consolidated' | 'standalone' | 'all'
+  strategy?: RetrievalStrategy
+  top_k?: number
+}) =>
+  requestJson<IndiaSearchResponse>('/api/research/search', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload),
   })

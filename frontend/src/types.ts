@@ -126,3 +126,139 @@ export interface RAGStatus {
   backend: string;
   chunk_count: number;
 }
+
+export interface IndiaCorporateEvent {
+  event_type: string;
+  effective_date: string;
+  record_date: string | null;
+  summary: string;
+  impact_note: string;
+  source_url: string | null;
+}
+
+export interface IndiaCompany {
+  company_id: string;
+  legal_issuer: string;
+  nse_symbol: string;
+  bse_code: string | null;
+  isin: string | null;
+  cin: string | null;
+  exchange: string;
+  sector: string;
+  industry: string;
+  official_ir_url: string;
+  official_exchange_urls: Record<string, string>;
+  aliases: string[];
+  corporate_events: IndiaCorporateEvent[];
+  identity_note: string | null;
+}
+
+export interface IndiaDocument {
+  document_id: string;
+  company_id: string;
+  legal_issuer: string;
+  ticker: string;
+  exchange: string;
+  isin: string | null;
+  document_type: string;
+  financial_year: string;
+  reporting_period_start: string | null;
+  reporting_period_end: string | null;
+  publication_date: string | null;
+  filing_date: string | null;
+  standalone_or_consolidated: string;
+  document_title: string;
+  source_url: string | null;
+  downloaded_at: string | null;
+  sha256_checksum: string | null;
+  file_format: string;
+  page_count: number | null;
+  extraction_status: string;
+  extraction_method: string | null;
+  empty_pages: number[];
+  ocr_required_pages: number[];
+  failure_reason: string | null;
+}
+
+export interface IndiaEvidenceItem {
+  chunk_id: string;
+  parent_chunk_id: string | null;
+  company_id: string;
+  ticker: string;
+  legal_issuer: string;
+  document_id: string;
+  document_title: string;
+  document_type: string;
+  financial_year: string;
+  reporting_period: string | null;
+  consolidated_or_standalone: string;
+  section: string;
+  subsection: string | null;
+  page_start: number | null;
+  page_end: number | null;
+  chunk_type: string;
+  table_title: string | null;
+  units: string | null;
+  source_url: string | null;
+  score: number;
+  rank: number;
+  excerpt: string;
+  parent_context: string | null;
+  lineage: {
+    query: string;
+    chunk_id: string;
+    parent_chunk_id: string | null;
+    section: string;
+    page_start: number | null;
+    page_end: number | null;
+    document_id: string;
+    document_title: string;
+    source_url: string | null;
+    document_checksum: string | null;
+    publication_date: string | null;
+    retrieved_at: string | null;
+  };
+}
+
+export interface IndiaSearchResponse {
+  status: string;
+  evidence_note: string;
+  query: string;
+  tickers_searched: string[];
+  filters_applied: Record<string, unknown>;
+  strategy_requested: RetrievalStrategy;
+  dense_backend: string;
+  reranker_mode: string;
+  llm_used: boolean;
+  deterministic_calculation_available: boolean;
+  candidates_considered: number;
+  retrieval_ms: number;
+  rerank_ms: number;
+  results: IndiaEvidenceItem[];
+  warnings: string[];
+}
+
+export interface IndiaCorpusStatus {
+  phase: string;
+  zero_cost_compliant: boolean;
+  hosted_llm_enabled: boolean;
+  companies_registered: number;
+  documents_in_manifest: number;
+  chunks_indexed: number;
+  failed_or_pending_documents: number;
+  index_manifest: {
+    corpus_version: string;
+    chunking_version: string;
+    embedding_model: string;
+    embedding_dimension: number | null;
+    reranker_model: string;
+    index_created_at: string;
+    source_document_count: number;
+    indexed_document_count: number;
+    failed_document_count: number;
+    indexed_chunk_count: number;
+    dense_index_ready: boolean;
+    companies_indexed: string[];
+    financial_years_indexed: string[];
+  } | null;
+}
