@@ -1,0 +1,241 @@
+"""Typed FastAPI router for Phase 4 Statistical Risk & Portfolio Intelligence."""
+
+from functools import lru_cache
+
+from fastapi import APIRouter, Depends, HTTPException
+
+from app.core.exceptions import AnalysisError
+from app.data.market_data import YahooProvider
+from app.forecast_integrity.calendar import CALENDAR_VERSION
+from app.risk_intelligence.asset_risk import CODE_VERSION, analyze_asset_risk
+from app.risk_intelligence.backtest import backtest_var_es
+from app.risk_intelligence.portfolio import (
+    align_portfolio_returns,
+    analyze_portfolio_risk,
+    normalize_holdings,
+)
+from app.risk_intelligence.schemas import (
+    AssetRiskRequest,
+    AssetRiskResponse,
+    PortfolioRiskRequest,
+    PortfolioRiskResponse,
+    PortfolioValidateRequest,
+    StressTestRequest,
+    VaRBacktestResult,
+)
+from app.risk_intelligence.store import DEFAULT_RISK_DB, RiskAuditStore
+from app.risk_intelligence.stress import run_stress_tests
+
+router = APIRouter(prefix="/api/risk", tags=["risk-intelligence"])
+
+
+@lru_cache
+def get_risk_store() -> RiskAuditStore:
+    return RiskAuditStore(DEFAULT_RISK_DB)
+
+
+@lru_cache
+def get_risk_provider() -> YahooProvider:
+    return YahooProvider()
+
+
+def _to_yahoo(ticker: str) -> tuple[str, str]:
+    t = ticker.strip().upper()
+    if "." in t or t.startswith("^"):
+        return t, "NSE" if t.endswith(".NS") or t == "^NSEI" else "EXCHANGE"
+    if t in {"RELIANCE", "HDFCBANK", "INFY", "TCS", "TMPV", "TMCV"}:
+        return f"{t}.NS", "NSE"
+    return t, "US/GLOBAL"
+
+
+@router.get("/status")
+def risk_status():
+    return {
+        "status": "ok",
+        "phase": "phase-4-risk-intelligence",
+        "code_version": CODE_VERSION,
+        "calendar_version": CALENDAR_VERSION,
+        "zero_cost_compliant": True,
+        "llm_used": False,
+        "return_definitions": ["simple", "log", "price"],
+        "cov_estimators": ["sample", "ledoit_wolf"],
+        "var_methods": ["historical", "gaussian", "student_t", "ewma"],
+        "horizons_days": [1, 5, 20],
+        "confidence_levels": [0.95, 0.99],
+    }
+
+
+@router.get("/benchmarks")
+def risk_benchmarks():
+    return {
+        "benchmarks": [
+            {"symbol": "^NSEI", "name": "NIFTY 50 Index", "exchange": "NSE", "currency": "INR"},
+            {"symbol": "^BSESN", "name": "S&P BSE SENSEX", "exchange": "BSE", "currency": "INR"},
+            {"symbol": "^GSPC", "name": "S&P 500 Index", "exchange": "US", "currency": "USD"},
+        ],
+        "note": "Risk-free rates are NEVER fabricated; supply annual_risk_free_rate explicitly.",
+    }
+
+
+@router.post("/asset/analyze", response_model=AssetRiskResponse)
+def risk_asset_analyze(
+    req: AssetRiskRequest,
+    provider: YahooProvider = Depends(get_risk_provider),
+    store: RiskAuditStore = Depends(get_risk_store),
+):
+    sym, exch = _to_yahoo(req.ticker)
+    try:
+        bundle = provider.fetch(sym, req.period, optional=False)
+        bench_df = None
+        if req.benchmark_ticker:
+            bsym, _ = _to_yahoo(req.benchmark_ticker)
+            bench_df = provider.fetch(bsym, req.period, optional=False).history
+        res = analyze_asset_risk(
+            bundle.history,
+            ticker=req.ticker,
+            exchange=exch,
+            provider="yahoo_finance",
+            return_definition=req.return_definition,
+            price_basis=req.price_basis,
+            annualization_factor=req.annualization_factor,
+            annual_risk_free_rate=req.annual_risk_free_rate,
+            benchmark_frame=bench_df,
+            benchmark_symbol=req.benchmark_ticker,
+            bootstrap_resamples=req.bootstrap_resamples,
+        )
+    except AnalysisError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    store.save(
+        res.analysis_id,
+        "asset",
+        [req.ticker],
+        res.provenance.data_sha256,
+        res.model_dump(mode="json"),
+    )
+    return res
+
+
+@router.post("/portfolio/analyze", response_model=PortfolioRiskResponse)
+def risk_portfolio_analyze(
+    req: PortfolioRiskRequest,
+    provider: YahooProvider = Depends(get_risk_provider),
+    store: RiskAuditStore = Depends(get_risk_store),
+):
+    try:
+        frames = {}
+        for h in req.holdings:
+            sym, _ = _to_yahoo(h.ticker)
+            frames[h.ticker] = provider.fetch(sym, req.period, optional=False).history
+        res = analyze_portfolio_risk(
+            frames,
+            req.holdings,
+            cash_weight=req.cash_weight,
+            return_definition=req.return_definition,
+            price_basis=req.price_basis,
+            cov_estimator=req.cov_estimator,
+            annual_risk_free_rate=req.annual_risk_free_rate,
+            allow_short_or_leverage=req.allow_short_or_leverage,
+        )
+    except AnalysisError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    store.save(
+        res.analysis_id,
+        "portfolio",
+        list(res.normalized_weights.keys()),
+        res.provenance.data_sha256,
+        res.model_dump(mode="json"),
+    )
+    return res
+
+
+@router.post("/portfolio/contributions")
+def risk_portfolio_contributions(
+    req: PortfolioRiskRequest,
+    provider: YahooProvider = Depends(get_risk_provider),
+    store: RiskAuditStore = Depends(get_risk_store),
+):
+    res = risk_portfolio_analyze(req, provider=provider, store=store)
+    return {
+        "analysis_id": res.analysis_id,
+        "portfolio_volatility_annualized": res.portfolio_volatility_annualized,
+        "contributions_sum": res.contributions_sum,
+        "reconciliation_diff": res.reconciliation_diff,
+        "reconciled": res.reconciled,
+        "contributions": [c.model_dump(mode="json") for c in res.contributions],
+        "covariance": res.covariance.model_dump(mode="json"),
+        "concentration": res.concentration.model_dump(mode="json"),
+    }
+
+
+@router.post("/portfolio/stress")
+def risk_portfolio_stress(
+    req: StressTestRequest,
+    provider: YahooProvider = Depends(get_risk_provider),
+):
+    try:
+        norm_w, _, warns = normalize_holdings(req.holdings, cash_weight=req.cash_weight)
+        frames = {}
+        for h in req.holdings:
+            sym, _ = _to_yahoo(h.ticker)
+            frames[h.ticker] = provider.fetch(sym, req.period, optional=False).history
+        ret_df, _, align_warns = align_portfolio_returns(frames)
+        out = run_stress_tests(
+            ret_df,
+            req.holdings,
+            norm_w,
+            scenarios=req.hypothetical_scenarios or None,
+            reverse_target_loss=req.reverse_stress_target_loss,
+        )
+        out["warnings"] = warns + align_warns
+        return out
+    except AnalysisError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/portfolio/validate", response_model=VaRBacktestResult)
+def risk_portfolio_validate(
+    req: PortfolioValidateRequest,
+    provider: YahooProvider = Depends(get_risk_provider),
+):
+    try:
+        norm_w, _, _ = normalize_holdings(req.holdings, cash_weight=req.cash_weight)
+        frames = {}
+        for h in req.holdings:
+            sym, _ = _to_yahoo(h.ticker)
+            frames[h.ticker] = provider.fetch(sym, req.period, optional=False).history
+        ret_df, _, _ = align_portfolio_returns(frames)
+        import numpy as np
+
+        w_vec = np.array([norm_w[t] for t in ret_df.columns], dtype=float)
+        port_r = ret_df.to_numpy(dtype=float) @ w_vec
+        dates = [d.date().isoformat() for d in ret_df.index]
+        return backtest_var_es(
+            port_r,
+            dates,
+            train_window=req.train_window,
+            confidence_level=req.confidence_level,
+            method=req.method,
+        )
+    except AnalysisError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/history/{analysis_id}")
+def risk_history(
+    analysis_id: str,
+    store: RiskAuditStore = Depends(get_risk_store),
+):
+    rec = store.get(analysis_id)
+    if rec is None:
+        raise HTTPException(status_code=404, detail=f"Risk analysis ID not found: {analysis_id}")
+    return rec

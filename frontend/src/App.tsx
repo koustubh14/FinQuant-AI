@@ -5,9 +5,10 @@ import { FinancialIntelligenceWorkspace } from './components/FinancialIntelligen
 import { ForecastIntegrityWorkspace } from './components/ForecastIntegrityWorkspace'
 import { IndiaResearchWorkspace } from './components/IndiaResearchWorkspace'
 import { ResearchAssistant } from './components/ResearchAssistant'
+import { RiskIntelligenceWorkspace } from './components/RiskIntelligenceWorkspace'
 import { analyze, loadAnalysis } from './services/api'
 import type { Analysis } from './types'
-const nav = [['overview','Overview'],['risk','Risk analytics'],['statistics','Statistics'],['forecast','Forecast research'],['recommendation','Decision evidence'],['news','News & context'],['analyst','AI interpretation'],['financial-intelligence','Financial Intelligence'],['forecast-integrity','Forecast Integrity'],['india-research','India Research'],['research-assistant','AAPL 10-K Q&A'],['methodology','Methodology']]
+const nav = [['overview','Overview'],['risk','Risk analytics'],['statistics','Statistics'],['forecast','Forecast research'],['recommendation','Decision evidence'],['news','News & context'],['analyst','AI interpretation'],['financial-intelligence','Financial Intelligence'],['forecast-integrity','Forecast Integrity'],['risk-intelligence','Risk Intelligence'],['india-research','India Research'],['research-assistant','AAPL 10-K Q&A'],['methodology','Methodology']]
 export default function App() {
   const [symbol,setSymbol] = useState('AAPL'), [period,setPeriod] = useState('2y')
   const [horizon,setHorizon] = useState(30), [ai,setAi] = useState(false), [rf,setRf] = useState(0)
@@ -52,6 +53,7 @@ export default function App() {
         <p className="small muted">Start with AAPL, RELIANCE.NS or a company name. Core analysis needs no LLM key.</p></section> : null}
       <FinancialIntelligenceWorkspace />
       <ForecastIntegrityWorkspace />
+      <RiskIntelligenceWorkspace />
       <IndiaResearchWorkspace />
       <ResearchAssistant defaultTicker={result?.company.symbol || symbol || 'AAPL'} />
       </div></main>

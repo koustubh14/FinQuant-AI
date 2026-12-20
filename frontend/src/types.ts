@@ -621,3 +621,85 @@ export interface ForecastValidationResponse {
   generated_at: string;
   llm_used: boolean;
 }
+
+// --- Phase 4: Statistical Risk & Portfolio Intelligence ---
+
+export interface PortfolioHoldingInput {
+  ticker: string;
+  weight: number;
+  sector: string;
+  industry: string;
+}
+
+export interface VaRCVaRMetric {
+  horizon_days: number;
+  confidence_level: number;
+  observations: number;
+  overlapping: boolean;
+  historical_var: number;
+  gaussian_var: number;
+  student_t_var: number | null;
+  ewma_var: number | null;
+  historical_cvar: number;
+  sqrt_t_approx_var: number | null;
+}
+
+export interface AssetRiskResponse {
+  analysis_id: string;
+  ticker: string;
+  provenance: {
+    provider: string;
+    start_date: string | null;
+    end_date: string | null;
+    observations: number;
+    calendar_version: string;
+  };
+  volatility: { annualized_volatility: number; ewma_annualized: number | null };
+  downside: { max_drawdown: number; max_drawdown_duration_sessions: number };
+  var_cvar: VaRCVaRMetric[];
+  distribution: { skewness: number | null; excess_kurtosis: number | null };
+  risk_adjusted: { beta: number | null; sharpe_ratio: number | null };
+  warnings: string[];
+}
+
+export interface PortfolioRiskResponse {
+  analysis_id: string;
+  portfolio_volatility_annualized: number;
+  cash_weight: number;
+  contributions_sum: number;
+  reconciliation_diff: number;
+  reconciled: boolean;
+  downside: { max_drawdown: number };
+  covariance: {
+    estimator: string;
+    shrinkage_coefficient: number | null;
+    complete_case_observations: number;
+  };
+  contributions: Array<{
+    ticker: string;
+    weight: number;
+    sector: string;
+    marginal_contribution: number;
+    component_contribution: number;
+    pct_contribution: number;
+  }>;
+  concentration: {
+    hhi_equity: number;
+    effective_num_positions: number;
+    note: string;
+  };
+}
+
+export interface VaRBacktestResult {
+  confidence_level: number;
+  method: string;
+  observations: number;
+  exception_count: number;
+  expected_exceptions: number;
+  kupiec_pvalue: number | null;
+  kupiec_pass: boolean | null;
+  christoffersen_pvalue: number | null;
+  es_z2_stat: number | null;
+  es_note: string;
+  low_power_warning: string | null;
+}

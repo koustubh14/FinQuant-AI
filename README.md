@@ -554,6 +554,40 @@ uv run python backend/scripts/evaluate_phase3.py
     - Volatility (`h=5`): **`5/5` → `OUTPERFORMS_BASELINE`** (`naive_random_walk`, `ewma_vol`, `ar_bic` — classic volatility clustering).
   - Short post-demerger windows (`TMPV` `292` obs / `h=60` = `87` origins; `TMCV` `273` obs / `h=60` = `78` origins) emit explicit `sample_size_warning` flags (`< 100` origins).
 
+## Phase 4: Statistical Risk & Portfolio Intelligence
+
+Built as a separate, CPU-only, **₹0 recurring-cost** subsystem under
+`backend/app/risk_intelligence/` (zero extra dependencies, zero LLM calls).
+All existing Phase 1–3 endpoints and `BUY/HOLD/SELL` logic remain untouched.
+
+### Capabilities
+
+- **Return & Data Foundation (`returns.py`):** Explicit `simple`, `log`, and `price` returns; reuses Phase 3.1 corporate-action isolation (`TMPV >= 2025-10-14`, `TMCV >= 2025-11-12`, `TATAMOTORS_LEGACY <= 2025-10-13`) and offline NSE calendar (`nse-cal-2024-2027-v1`). Never forward-fills large gaps.
+- **Individual Asset Risk (`asset_risk.py`):** Daily/annualized/rolling (`20`/`60`/`252`)/EWMA volatility; downside & semi-deviation, max/current/avg drawdown, durations & recovery; **positive-loss VaR** (Historical, Gaussian, MLE Student-`t`, EWMA) at `95%`/`99%` across `1`, `5`, and `20` sessions (exact aggregated multi-session returns; $\sqrt{t}$ shown separately as approximation); true conditional **Historical CVaR / Expected Shortfall**; skewness, excess kurtosis, extreme-loss frequency; risk-adjusted ratios (Sharpe/Sortino return `null` when no `annual_risk_free_rate` is supplied — never fabricated); moving-block bootstrap 95% CIs.
+- **Portfolio Risk & Attribution (`portfolio.py`):** Long-only validation (explicit opt-in for short/leverage), cash exposure, complete-case return alignment, sample & **Ledoit-Wolf shrinkage** covariance (`sklearn.covariance.LedoitWolf`), exact Euler volatility decomposition ($\sum CCR_i = \sqrt{w^\top \Sigma w}$), Top-1/Top-5/HHI/effective-N concentration, sector/industry/asset-class exposures.
+- **Stress Testing (`stress.py`):** Worst observed 20- and 60-session historical windows, deterministic hypothetical shocks (no fabricated probabilities), and reverse stress test solving uniform shock to hit target loss.
+- **VaR & ES Backtesting (`backtest.py`):** Rolling out-of-sample exceptions, **Kupiec POF** ($\chi^2_1$), **Christoffersen independence** ($\chi^2_1$), **Conditional Coverage** ($\chi^2_2$), and **Acerbi-Szekely `Z2` ES statistic** (with low-power warnings).
+- **Immutable Audit Store & APIs (`store.py`, `api.py`):** `data/risk_audit.sqlite3` (gitignored); 8 FastAPI endpoints under `/api/risk/*` (`status`, `benchmarks`, `asset/analyze`, `portfolio/analyze`, `portfolio/contributions`, `portfolio/stress`, `portfolio/validate`, `history/{analysis_id}`).
+- **Frontend (`RiskIntelligenceWorkspace.tsx`):** 5 tabs — Individual Asset Risk, Portfolio Overview, Risk Attribution, Stress Testing, and Model Validation.
+
+### Live 5-Year NSE Benchmark (`backend/evaluations/reports/phase4_eval_report.json`)
+
+| Instrument | Obs | Ann. Vol | Max DD | 1d 95% Hist. VaR | 1d 95% Hist. CVaR |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `RELIANCE` | `1,236` | `22.51%` | `-27.18%` | `2.07%` | `3.00%` |
+| `HDFCBANK` | `1,236` | `21.30%` | `-31.74%` | `2.05%` | `3.11%` |
+| `INFY` | `1,236` | `26.60%` | `-48.17%` | `2.65%` | `3.82%` |
+| `TCS` | `1,236` | `23.31%` | `-53.39%` | `2.15%` | `3.30%` |
+| `TMPV` (post-demerger) | `292` | `31.68%` | `-38.93%` | `3.16%` | `4.61%` |
+| `TMCV` (post-listing) | `273` | `37.85%` | `-29.08%` | `3.49%` | `4.97%` |
+
+- **4-Stock + 10% Cash Portfolio (`RELIANCE`/`HDFCBANK`/`INFY`/`TCS`, `n=1,235` sessions):** `vol_ann = 15.13%`, `Σ CCR = 0.1513` (**`diff = 0.00e+00`, `reconciled = True`**), Ledoit-Wolf shrinkage `0.0171`.
+- **95% 1-day VaR/ES Backtest (`n=983` out-of-sample sessions, expected `49.1` exceptions):**
+  - `student_t`: `48` (`4.88%`), Kupiec **`p=0.8659`**, Acerbi-Szekely **`ES Z2=+0.0079`**
+  - `gaussian`: `46` (`4.68%`), Kupiec `p=0.6414`, `ES Z2=-0.0668`
+  - `ewma`: `45` (`4.58%`), Kupiec `p=0.5381`, `ES Z2=-0.0386`
+  - `historical`: `56` (`5.70%`), Kupiec `p=0.3263`, `ES Z2=-0.1393`
+
 ## Disclaimer
 
 Research and education only. Results are uncertain, provider data is unaudited,

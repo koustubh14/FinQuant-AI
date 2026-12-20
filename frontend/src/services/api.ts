@@ -1,5 +1,6 @@
 import type {
   Analysis,
+  AssetRiskResponse,
   ClaimVerifyResponse,
   FactReviewAction,
   FactReviewQueueItem,
@@ -16,9 +17,12 @@ import type {
   IndiaCorpusStatus,
   IndiaDocument,
   IndiaSearchResponse,
+  PortfolioHoldingInput,
+  PortfolioRiskResponse,
   RAGResponse,
   RAGStatus,
   RetrievalStrategy,
+  VaRBacktestResult,
 } from '../types'
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {...init, signal: AbortSignal.timeout(180_000)})
@@ -151,3 +155,52 @@ export const validateForecastIntegrity = (payload: {
 
 export const getLatestForecastEvaluation = (ticker: string) =>
   requestJson<ForecastValidationResponse>(`/api/forecast/evaluation/${encodeURIComponent(ticker)}`)
+
+// --- Phase 4: Statistical Risk & Portfolio Intelligence ---
+export const analyzeAssetRisk = (payload: {
+  ticker: string
+  period: '1y' | '2y' | '5y'
+  benchmark_ticker?: string
+}) =>
+  requestJson<AssetRiskResponse>('/api/risk/asset/analyze', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload),
+  })
+
+export const analyzePortfolioRisk = (payload: {
+  holdings: PortfolioHoldingInput[]
+  cash_weight: number
+  period: '1y' | '2y' | '5y'
+  cov_estimator: 'sample' | 'ledoit_wolf'
+}) =>
+  requestJson<PortfolioRiskResponse>('/api/risk/portfolio/analyze', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload),
+  })
+
+export const stressTestPortfolio = (payload: {
+  holdings: PortfolioHoldingInput[]
+  cash_weight: number
+  period: '1y' | '2y' | '5y'
+  reverse_stress_target_loss: number
+}) =>
+  requestJson<Record<string, unknown>>('/api/risk/portfolio/stress', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload),
+  })
+
+export const validatePortfolioVaR = (payload: {
+  holdings: PortfolioHoldingInput[]
+  cash_weight: number
+  period: '1y' | '2y' | '5y'
+  confidence_level: number
+  method: 'historical' | 'gaussian' | 'student_t' | 'ewma'
+}) =>
+  requestJson<VaRBacktestResult>('/api/risk/portfolio/validate', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload),
+  })
