@@ -1,0 +1,525 @@
+{
+  "generated_at": "2026-12-20T19:50:01.078786+00:00",
+  "phase": "phase-2-financial-intelligence",
+  "zero_cost_compliant": true,
+  "llm_used": false,
+  "human_verified_facts": 0,
+  "total_draft_facts": 90,
+  "human_verified_claims": 0,
+  "total_draft_claims": 54,
+  "ground_truth_accuracy_reported": null,
+  "note": "All evaluation labels are DRAFT (unreviewed). Do NOT cite draft self-consistency as human-verified ground-truth accuracy.",
+  "draft_claim_consistency": {
+    "numerator": 54,
+    "denominator": 54,
+    "ratio": 1.0
+  },
+  "abstention_and_guard_consistency": {
+    "numerator": 11,
+    "denominator": 11,
+    "ratio": 1.0
+  },
+  "claims_with_citations": {
+    "numerator": 45,
+    "denominator": 54
+  },
+  "verdict_distribution": {
+    "CONTRADICTED": 14,
+    "INSUFFICIENT_EVIDENCE": 7,
+    "INVALID_CLAIM": 2,
+    "NOT_COMPARABLE": 2,
+    "PARTIALLY_SUPPORTED": 3,
+    "SUPPORTED": 26
+  },
+  "total_runtime_ms": 29.07,
+  "avg_claim_latency_ms": 0.538,
+  "mismatches": [],
+  "results": [
+    {
+      "eval_id": "clm-001",
+      "claim": "RELIANCE revenue increased by 9.75% in FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "9.75"
+    },
+    {
+      "eval_id": "clm-002",
+      "claim": "RELIANCE revenue increased by 30% in FY2025-26",
+      "draft_expected": "PARTIALLY_SUPPORTED",
+      "actual_verdict": "PARTIALLY_SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "9.75"
+    },
+    {
+      "eval_id": "clm-003",
+      "claim": "RELIANCE revenue decreased by 5% in FY2025-26",
+      "draft_expected": "CONTRADICTED",
+      "actual_verdict": "CONTRADICTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "9.75"
+    },
+    {
+      "eval_id": "clm-004",
+      "claim": "RELIANCE revenue increased during FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "+9.75%"
+    },
+    {
+      "eval_id": "clm-005",
+      "claim": "RELIANCE PAT increased by 18.35% in FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "18.35"
+    },
+    {
+      "eval_id": "clm-006",
+      "claim": "RELIANCE PAT declined in FY2025-26",
+      "draft_expected": "CONTRADICTED",
+      "actual_verdict": "CONTRADICTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "+18.35%"
+    },
+    {
+      "eval_id": "clm-007",
+      "claim": "RELIANCE PAT increased by 40% in FY2025-26",
+      "draft_expected": "PARTIALLY_SUPPORTED",
+      "actual_verdict": "PARTIALLY_SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "18.35"
+    },
+    {
+      "eval_id": "clm-008",
+      "claim": "RELIANCE debt increased during FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "+7.74%"
+    },
+    {
+      "eval_id": "clm-009",
+      "claim": "RELIANCE debt decreased during FY2025-26",
+      "draft_expected": "CONTRADICTED",
+      "actual_verdict": "CONTRADICTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "+7.74%"
+    },
+    {
+      "eval_id": "clm-010",
+      "claim": "RELIANCE operating cash flow was negative in FY2025-26",
+      "draft_expected": "CONTRADICTED",
+      "actual_verdict": "CONTRADICTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "192113"
+    },
+    {
+      "eval_id": "clm-011",
+      "claim": "RELIANCE operating cash flow was positive in FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "192113"
+    },
+    {
+      "eval_id": "clm-012",
+      "claim": "RELIANCE net profit margin improved in FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 2,
+      "calculated_value": "8.89 (vs 8.24 in FY2024-25, \u0394=+0.65)"
+    },
+    {
+      "eval_id": "clm-013",
+      "claim": "RELIANCE net profit margin declined in FY2025-26",
+      "draft_expected": "CONTRADICTED",
+      "actual_verdict": "CONTRADICTED",
+      "matches_draft": true,
+      "citations_count": 2,
+      "calculated_value": "8.89 (vs 8.24 in FY2024-25, \u0394=+0.65)"
+    },
+    {
+      "eval_id": "clm-014",
+      "claim": "RELIANCE current ratio is above 1.0 in FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "1.10"
+    },
+    {
+      "eval_id": "clm-015",
+      "claim": "RELIANCE current ratio is below 1.0 in FY2025-26",
+      "draft_expected": "CONTRADICTED",
+      "actual_verdict": "CONTRADICTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "1.10"
+    },
+    {
+      "eval_id": "clm-016",
+      "claim": "RELIANCE debt-to-equity is below 0.5x in FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "0.34"
+    },
+    {
+      "eval_id": "clm-017",
+      "claim": "RELIANCE debt-to-equity is above 1.0x in FY2025-26",
+      "draft_expected": "CONTRADICTED",
+      "actual_verdict": "CONTRADICTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "0.34"
+    },
+    {
+      "eval_id": "clm-018",
+      "claim": "RELIANCE total assets increased during FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "+11.69%"
+    },
+    {
+      "eval_id": "clm-019",
+      "claim": "RELIANCE total equity increased during FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "+7.55%"
+    },
+    {
+      "eval_id": "clm-020",
+      "claim": "RELIANCE operating cash flow increased during FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "+7.50%"
+    },
+    {
+      "eval_id": "clm-021",
+      "claim": "RELIANCE revenue increased in FY2025-26",
+      "draft_expected": "NOT_COMPARABLE",
+      "actual_verdict": "NOT_COMPARABLE",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": null
+    },
+    {
+      "eval_id": "clm-022",
+      "claim": "HDFCBANK net interest income increased by 6.78% in FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "6.78"
+    },
+    {
+      "eval_id": "clm-023",
+      "claim": "HDFCBANK net interest income declined in FY2025-26",
+      "draft_expected": "CONTRADICTED",
+      "actual_verdict": "CONTRADICTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "+6.78%"
+    },
+    {
+      "eval_id": "clm-024",
+      "claim": "HDFCBANK deposits grew by 14.35% in FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "14.35"
+    },
+    {
+      "eval_id": "clm-025",
+      "claim": "HDFCBANK deposits decreased in FY2025-26",
+      "draft_expected": "CONTRADICTED",
+      "actual_verdict": "CONTRADICTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "+14.35%"
+    },
+    {
+      "eval_id": "clm-026",
+      "claim": "HDFCBANK advances increased during FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "+10.29%"
+    },
+    {
+      "eval_id": "clm-027",
+      "claim": "HDFCBANK gross NPA decreased in FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "-0.1 pp (1.3% -> 1.2%)"
+    },
+    {
+      "eval_id": "clm-028",
+      "claim": "HDFCBANK gross NPA was below 1.5% in FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "1.2"
+    },
+    {
+      "eval_id": "clm-029",
+      "claim": "HDFCBANK gross NPA was above 2.0% in FY2025-26",
+      "draft_expected": "CONTRADICTED",
+      "actual_verdict": "CONTRADICTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "1.2"
+    },
+    {
+      "eval_id": "clm-030",
+      "claim": "HDFCBANK capital adequacy ratio increased in FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "+0.16 pp (19.55% -> 19.71%)"
+    },
+    {
+      "eval_id": "clm-031",
+      "claim": "HDFCBANK capital adequacy ratio was above 18% in FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "19.71"
+    },
+    {
+      "eval_id": "clm-032",
+      "claim": "HDFCBANK net interest margin decreased in FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "-0.1 pp (3.7% -> 3.6%)"
+    },
+    {
+      "eval_id": "clm-033",
+      "claim": "HDFCBANK net interest margin increased in FY2025-26",
+      "draft_expected": "CONTRADICTED",
+      "actual_verdict": "CONTRADICTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "-0.1 pp (3.7% -> 3.6%)"
+    },
+    {
+      "eval_id": "clm-034",
+      "claim": "HDFCBANK net NPA decreased in FY2025-26",
+      "draft_expected": "INSUFFICIENT_EVIDENCE",
+      "actual_verdict": "INSUFFICIENT_EVIDENCE",
+      "matches_draft": true,
+      "citations_count": 0,
+      "calculated_value": null
+    },
+    {
+      "eval_id": "clm-035",
+      "claim": "HDFCBANK CASA ratio increased in FY2025-26",
+      "draft_expected": "INSUFFICIENT_EVIDENCE",
+      "actual_verdict": "INSUFFICIENT_EVIDENCE",
+      "matches_draft": true,
+      "citations_count": 0,
+      "calculated_value": null
+    },
+    {
+      "eval_id": "clm-036",
+      "claim": "HDFCBANK net income increased in FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "+4.65%"
+    },
+    {
+      "eval_id": "clm-037",
+      "claim": "INFY revenue increased by 4.57% in FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 2,
+      "calculated_value": "4.57"
+    },
+    {
+      "eval_id": "clm-038",
+      "claim": "INFY revenue increased by 25% in FY2025-26",
+      "draft_expected": "PARTIALLY_SUPPORTED",
+      "actual_verdict": "PARTIALLY_SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 2,
+      "calculated_value": "4.57"
+    },
+    {
+      "eval_id": "clm-039",
+      "claim": "INFY net profit increased in FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 2,
+      "calculated_value": "+4.87%"
+    },
+    {
+      "eval_id": "clm-040",
+      "claim": "INFY operating margin decreased in FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 2,
+      "calculated_value": "20.26 (vs 21.12 in FY2024-25, \u0394=-0.86)"
+    },
+    {
+      "eval_id": "clm-041",
+      "claim": "INFY operating margin improved in FY2025-26",
+      "draft_expected": "CONTRADICTED",
+      "actual_verdict": "CONTRADICTED",
+      "matches_draft": true,
+      "citations_count": 2,
+      "calculated_value": "20.26 (vs 21.12 in FY2024-25, \u0394=-0.86)"
+    },
+    {
+      "eval_id": "clm-042",
+      "claim": "INFY current ratio is above 2.0 in FY2025-26",
+      "draft_expected": "INSUFFICIENT_EVIDENCE",
+      "actual_verdict": "INSUFFICIENT_EVIDENCE",
+      "matches_draft": true,
+      "citations_count": 0,
+      "calculated_value": null
+    },
+    {
+      "eval_id": "clm-043",
+      "claim": "TATAMOTORS_LEGACY revenue increased during FY2024-25",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "+1.31%"
+    },
+    {
+      "eval_id": "clm-044",
+      "claim": "TATAMOTORS_LEGACY operating profit increased during FY2024-25",
+      "draft_expected": "CONTRADICTED",
+      "actual_verdict": "CONTRADICTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "-4.33%"
+    },
+    {
+      "eval_id": "clm-045",
+      "claim": "TATAMOTORS_LEGACY revenue increased during FY2025-26",
+      "draft_expected": "INSUFFICIENT_EVIDENCE",
+      "actual_verdict": "INSUFFICIENT_EVIDENCE",
+      "matches_draft": true,
+      "citations_count": 0,
+      "calculated_value": null
+    },
+    {
+      "eval_id": "clm-046",
+      "claim": "TMPV revenue increased during FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "+17.22%"
+    },
+    {
+      "eval_id": "clm-047",
+      "claim": "TMPV operating cash flow decreased during FY2025-26",
+      "draft_expected": "SUPPORTED",
+      "actual_verdict": "SUPPORTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "-79.33%"
+    },
+    {
+      "eval_id": "clm-048",
+      "claim": "TMPV operating cash flow was negative in FY2025-26",
+      "draft_expected": "CONTRADICTED",
+      "actual_verdict": "CONTRADICTED",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": "13041"
+    },
+    {
+      "eval_id": "clm-049",
+      "claim": "TMPV revenue increased during FY2025-26",
+      "draft_expected": "NOT_COMPARABLE",
+      "actual_verdict": "NOT_COMPARABLE",
+      "matches_draft": true,
+      "citations_count": 1,
+      "calculated_value": null
+    },
+    {
+      "eval_id": "clm-050",
+      "claim": "TMCV revenue increased during FY2025-26",
+      "draft_expected": "INSUFFICIENT_EVIDENCE",
+      "actual_verdict": "INSUFFICIENT_EVIDENCE",
+      "matches_draft": true,
+      "citations_count": 0,
+      "calculated_value": null
+    },
+    {
+      "eval_id": "clm-051",
+      "claim": "TCS revenue increased by 10% in FY2025-26",
+      "draft_expected": "INSUFFICIENT_EVIDENCE",
+      "actual_verdict": "INSUFFICIENT_EVIDENCE",
+      "matches_draft": true,
+      "citations_count": 0,
+      "calculated_value": null
+    },
+    {
+      "eval_id": "clm-052",
+      "claim": "TCS net profit declined in FY2025-26",
+      "draft_expected": "INSUFFICIENT_EVIDENCE",
+      "actual_verdict": "INSUFFICIENT_EVIDENCE",
+      "matches_draft": true,
+      "citations_count": 0,
+      "calculated_value": null
+    },
+    {
+      "eval_id": "clm-053",
+      "claim": "This company will outperform the market next year",
+      "draft_expected": "INVALID_CLAIM",
+      "actual_verdict": "INVALID_CLAIM",
+      "matches_draft": true,
+      "citations_count": 0,
+      "calculated_value": null
+    },
+    {
+      "eval_id": "clm-054",
+      "claim": "RELIANCE outlook looks very bullish",
+      "draft_expected": "INVALID_CLAIM",
+      "actual_verdict": "INVALID_CLAIM",
+      "matches_draft": true,
+      "citations_count": 0,
+      "calculated_value": null
+    }
+  ]
+}

@@ -262,3 +262,178 @@ export interface IndiaCorpusStatus {
     financial_years_indexed: string[];
   } | null;
 }
+
+// --- Phase 2: Financial Intelligence & Deterministic Claim Verification ---
+
+export type FinancialStatementType = 'income_statement' | 'balance_sheet' | 'cash_flow' | 'banking';
+export type ClaimVerdict =
+  | 'SUPPORTED'
+  | 'CONTRADICTED'
+  | 'PARTIALLY_SUPPORTED'
+  | 'INSUFFICIENT_EVIDENCE'
+  | 'NOT_COMPARABLE'
+  | 'INVALID_CLAIM';
+
+export interface FinancialCitationRef {
+  chunk_id: string | null;
+  document_id: string;
+  document_title: string | null;
+  ticker: string;
+  financial_year: string;
+  page: number | null;
+  section: string | null;
+  source_url: string | null;
+  document_checksum: string | null;
+  verified: boolean;
+  excerpt: string | null;
+}
+
+export interface FinancialFact {
+  fact_id: string;
+  company_id: string;
+  legal_issuer: string;
+  ticker: string;
+  document_id: string;
+  source_document_type: string;
+  source_document_url: string | null;
+  source_checksum: string | null;
+  source_page: number | null;
+  source_section: string;
+  source_chunk_id: string | null;
+  table_title: string | null;
+  original_line_item: string;
+  normalized_metric: string;
+  statement_type: FinancialStatementType;
+  raw_value: string;
+  normalized_value: string;
+  currency: string;
+  unit: string;
+  scale: string;
+  financial_year: string;
+  fiscal_quarter: string | null;
+  consolidated_or_standalone: string;
+  accounting_standard: string;
+  audit_status: string;
+  restatement_status: string;
+  extraction_confidence: number;
+  extraction_method: string;
+  validation_status: string;
+  version: number;
+  extracted_at: string;
+  notes: string | null;
+}
+
+export interface FinancialStatementRow {
+  normalized_metric: string;
+  display_name: string;
+  original_line_item: string;
+  period_values: Record<string, string>;
+  period_raw_values: Record<string, string>;
+  currency: string;
+  unit: string;
+  accounting_standard: string;
+  audit_status: string;
+  fact_ids: Record<string, string>;
+  source_pages: Record<string, number | null>;
+}
+
+export interface FinancialStatementResponse {
+  ticker: string;
+  company_id: string;
+  legal_issuer: string;
+  statement_type: FinancialStatementType;
+  basis: string;
+  periods: string[];
+  currency: string | null;
+  unit: string | null;
+  accounting_standards: string[];
+  rows: FinancialStatementRow[];
+  warnings: string[];
+  is_banking_issuer: boolean;
+}
+
+export interface ComputedFinancialMetric {
+  metric_id: string;
+  company_id: string;
+  ticker: string;
+  normalized_metric: string;
+  display_name: string;
+  formula_id: string;
+  formula_version: string;
+  formula_expression: string;
+  value: string | null;
+  unit: string;
+  reporting_period: string;
+  comparison_period: string | null;
+  consolidated_or_standalone: string;
+  accounting_standard: string;
+  currency: string;
+  input_fact_ids: string[];
+  source_document_ids: string[];
+  source_chunk_ids: string[];
+  calculated_at: string;
+  validation_status: string;
+  alternative_definition: string | null;
+  warnings: string[];
+  citations: FinancialCitationRef[];
+}
+
+export interface FinancialMetricsResponse {
+  ticker: string;
+  financial_year: string;
+  comparison_year: string | null;
+  basis: string;
+  is_banking_issuer: boolean;
+  metrics_count: number;
+  metrics: ComputedFinancialMetric[];
+  warnings: string[];
+  llm_used: boolean;
+}
+
+export interface ClaimVerifyResponse {
+  verdict: ClaimVerdict;
+  claim: string;
+  ticker: string | null;
+  company_id: string | null;
+  metric: string | null;
+  reporting_period: string | null;
+  comparison_period: string | null;
+  basis: string;
+  claim_direction: string | null;
+  claimed_value: string | null;
+  claimed_unit: string | null;
+  calculated_value: string | null;
+  calculated_unit: string | null;
+  tolerance_applied: string | null;
+  explanation: string;
+  underlying_facts: FinancialFact[];
+  computed_metric: ComputedFinancialMetric | null;
+  formula: string | null;
+  input_fact_ids: string[];
+  citations: FinancialCitationRef[];
+  comparability_warnings: string[];
+  limitations: string[];
+  llm_used: boolean;
+}
+
+export interface FinancialCoverageResponse {
+  ticker: string;
+  company_id: string | null;
+  legal_issuer: string | null;
+  sector: string | null;
+  is_banking_issuer: boolean;
+  documents_registered: number;
+  documents_extracted: number;
+  documents_missing_or_failed: number;
+  facts_extracted: number;
+  metrics_available: string[];
+  financial_years_covered: string[];
+  quarters_covered: string[];
+  bases_covered: string[];
+  accounting_standards: string[];
+  audit_statuses: Record<string, number>;
+  coverage_level: 'substantial' | 'partial' | 'limited' | 'none';
+  source_notes: string[];
+  missing_gaps: string[];
+  last_extracted_at: string | null;
+}

@@ -405,6 +405,70 @@ uv run python backend/scripts/evaluate_india_research.py
 - **Corpus:** `12` extracted official PDFs (`4,764` chunks), `6` HTTP 403 `inaccessible`, `12` quarterly slots `pending_manual_url`, persisted local FAISS (`BAAI/bge-small-en-v1.5`, `384`-dim) + local neural CrossEncoder (`cross-encoder/ms-marco-MiniLM-L-6-v2`).
 - **Known gap:** `HDFCBANK`, `TCS`, and `INFY` require manual browser download and `--local-pdf` ingestion due to `HTTP 403` access controls. Phase 1 is **not yet complete** for those three issuers.
 
+## Phase 2: Financial Intelligence & Deterministic Claim Verification
+
+Built on top of Phase 1 (`backend/app/financial/`), Phase 2 converts real filing
+disclosures into normalized, traceable **`Decimal`** financial facts and provides
+a **deterministic, zero-LLM** computation and claim-verification engine
+(`llm_used = false`, **₹0 recurring cost**).
+
+### Architecture & Modules
+
+- **`schemas.py`** — Typed `FinancialFact` (30+ provenance, normalization, basis, accounting standard, audit, and restatement fields using exact `Decimal`), `ComputedMetric`, `ClaimVerifyResponse`, `StatementResponse`, `CoverageResponse`.
+- **`taxonomy.py`** — Income Statement (11), Balance Sheet (9), Cash Flow (5), and a **separate Banking metric family** (`interest_income`, `interest_expense`, `net_interest_income`, `provisions_credit_losses`, `net_interest_margin`, `gross_npa`, `net_npa`, `capital_adequacy_ratio`, `tier1_capital_ratio`, `casa_ratio`, `advances`, `deposits`).
+- **`normalizer.py`** — Indian/international `Decimal` parser, exact scale factors (`unit`, `thousand`, `lakh`, `million`, `crore`, `billion`), and strict `check_comparability()` guards (entity/corporate-action lineage, consolidated/standalone, currency, instant/duration, granularity, accounting standard).
+- **`extractor.py`** — Programmatic parser over indexed `corpus_index.json` chunks (zero hardcoded numbers). Fixes two real data-integrity bugs caught during audit:
+  1. `INFY` Form 20-F `tbl8` is verified as **USD millions** (overriding Phase 1's mislabeled `rs in millions` caption).
+  2. `HDFCBANK` Form 20-F `tbl17` splits strictly after the first `|` so footnote references like `(7)`, `(10)`, `(11)` are never parsed as values (`FY2025-26` CAR=`19.71%`, Tier I=`17.73%`, NIM=`3.6%`, Gross NPA=`1.2%`).
+- **`formulas.py`** — Exact `Decimal` formulas (`v1.0.0`): `revenue_growth`, `pat_growth`, `operating_margin`, `net_profit_margin`, `debt_to_equity`, `current_ratio`, `free_cash_flow` (`CFO - |CapEx|`), `debt_growth`, `nii_growth`, `deposits_growth`, `advances_growth`, with zero/negative denominator guards and full `input_fact_ids` + citation lineage.
+- **`claims.py`** — Deterministic template-based claim verifier returning `SUPPORTED`, `CONTRADICTED`, `PARTIALLY_SUPPORTED`, `INSUFFICIENT_EVIDENCE`, `NOT_COMPARABLE`, or `INVALID_CLAIM` with explicit tolerances (`±0.5 pp`). Missing evidence is never marked `CONTRADICTED`.
+- **`store.py`** — Persistent SQLite store (`data/financial_facts.sqlite3`, gitignored) + committed portable snapshot (`backend/app/financial/data/facts_snapshot.json`) with SHA-256 deduplication, restatement versioning, and `fact_audit_history`.
+
+### Actual Extracted Corpus (`backend/app/financial/data/facts_snapshot.json`)
+
+**168 unique traceable facts** (`94` IndAS, `66` SEC Form 20-F US GAAP, `8` SEC Form 20-F IFRS):
+
+| Issuer | Facts | Statement Breakdown / Basis | Known Gaps |
+| --- | ---: | --- | --- |
+| `HDFCBANK` | **66** | Banking (`30`), Balance Sheet (`18`), Income Statement (`18`) — SEC Form 20-F US GAAP (`FY2023-24`–`FY2025-26`) | Net NPA % & CASA ratio not tabulated in summary table; Indian RBI filings pending manual download |
+| `RELIANCE` | **56** | Consolidated IndAS P&L/BS/CF (`FY2024-25`–`FY2025-26`), Standalone BS, Q1/Q2 FY27 | — |
+| `TATAMOTORS_LEGACY` | **16** | Pre-demerger Consolidated & Standalone P&L (`FY2023-24`–`FY2024-25`) | Valid only through `2025-09-30`; never merged with `TMPV`/`TMCV` |
+| `TMPV` | **15** | Post-demerger Standalone P&L, Consolidated Operating CF (81st AR), Q2 FY27 Standalone | FY25 CF includes CV undertaking; FY26 includes CV only Q1 |
+| `INFY` | **8** | Consolidated SEC Form 20-F IFRS (`FY2024-25`–`FY2025-26`, **USD millions**) | Full BS/CF tables pending deeper 20-F extraction / manual India AR |
+| `TMCV` | **7** | Q2 FY27 Consolidated & Q3 FY26 Standalone (`IndAS`, `₹ crore`) | Full annual report not yet indexed |
+| `TCS` | **0** | `coverage_level = none` | Not US-listed; NSE/`tcs.com` blocked automated access |
+
+### Phase 2 API Endpoints
+
+- `GET /api/financial/facts/{ticker}`
+- `GET /api/financial/statements/{ticker}`
+- `GET /api/financial/metrics/{ticker}`
+- `POST /api/financial/compare`
+- `POST /api/financial/calculate`
+- `POST /api/claims/verify`
+- `GET /api/financial/coverage/{ticker}`
+
+### Phase 2 Draft Evaluation (`backend/evaluations/reports/phase2_eval_report.json`)
+
+- **90 draft structured financial facts** (`human_verified = 0`) in `backend/evaluations/financial_facts_draft.jsonl`.
+- **54 draft claim-verification cases** (`human_verified = 0`) in `backend/evaluations/claim_verification_draft.jsonl`.
+- **Draft self-consistency (NOT human-verified ground truth):** `54/54` (`ground_truth_accuracy_reported = null`), abstention/guard consistency `11/11`, claims with citations `45/54` (remaining 9 are unindexed/invalid claims), total runtime `29.07 ms` (`0.538 ms/claim`).
+
+### Local Phase 2 Commands
+
+```powershell
+# Extract structured facts from Phase 1 corpus into SQLite + JSON snapshot
+uv run python backend/scripts/extract_financial_facts.py
+
+# Generate draft evaluation JSONL files and run deterministic claim benchmark
+uv run python backend/scripts/evaluate_phase2.py
+```
+
+### Frontend Workspace
+
+Added **`FinancialIntelligenceWorkspace.tsx`** (`#financial-intelligence`) with four tabs:
+**A. Financial Statements**, **B. Metric Analysis**, **C. Claim Verification**, and **D. Evidence & Audit Trail** — clearly distinguishing extracted facts, normalized facts, calculated metrics, user claims, and unavailable data. Existing quantitative dashboard, `BUY/HOLD/SELL` logic, `/api/analyze`, `/api/rag/*`, and `/api/research/*` remain untouched.
+
 ## Disclaimer
 
 Research and education only. Results are uncertain, provider data is unaudited,

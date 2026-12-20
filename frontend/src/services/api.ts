@@ -1,5 +1,11 @@
 import type {
   Analysis,
+  ClaimVerifyResponse,
+  FinancialCoverageResponse,
+  FinancialFact,
+  FinancialMetricsResponse,
+  FinancialStatementResponse,
+  FinancialStatementType,
   IndiaCompany,
   IndiaCorpusStatus,
   IndiaDocument,
@@ -50,6 +56,48 @@ export const searchIndiaFilings = (payload: {
   top_k?: number
 }) =>
   requestJson<IndiaSearchResponse>('/api/research/search', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload),
+  })
+
+// --- Phase 2: Financial Intelligence & Claim Verification ---
+export const getFinancialCoverage = (ticker: string) =>
+  requestJson<FinancialCoverageResponse>(`/api/financial/coverage/${encodeURIComponent(ticker)}`)
+
+export const getFinancialFacts = (ticker: string, basis = 'all') =>
+  requestJson<{ticker: string; total: number; facts: FinancialFact[]}>(
+    `/api/financial/facts/${encodeURIComponent(ticker)}?basis=${encodeURIComponent(basis)}&limit=200`,
+  )
+
+export const getFinancialStatement = (
+  ticker: string,
+  statementType: FinancialStatementType,
+  basis: 'consolidated' | 'standalone' = 'consolidated',
+  includeQuarters = false,
+) =>
+  requestJson<FinancialStatementResponse>(
+    `/api/financial/statements/${encodeURIComponent(ticker)}?statement_type=${statementType}&basis=${basis}&include_quarters=${includeQuarters}`,
+  )
+
+export const getFinancialMetrics = (
+  ticker: string,
+  financialYear = 'FY2025-26',
+  comparisonYear = 'FY2024-25',
+  basis: 'consolidated' | 'standalone' = 'consolidated',
+) =>
+  requestJson<FinancialMetricsResponse>(
+    `/api/financial/metrics/${encodeURIComponent(ticker)}?financial_year=${encodeURIComponent(financialYear)}&comparison_year=${encodeURIComponent(comparisonYear)}&basis=${basis}`,
+  )
+
+export const verifyFinancialClaim = (payload: {
+  claim: string
+  ticker?: string
+  financial_year?: string
+  comparison_year?: string
+  basis?: 'consolidated' | 'standalone'
+}) =>
+  requestJson<ClaimVerifyResponse>('/api/claims/verify', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify(payload),

@@ -13,6 +13,7 @@ from app import __version__
 from app.core.config import settings
 from app.core.exceptions import AnalysisError
 from app.data.market_data import YahooProvider
+from app.financial.api import router as financial_router
 from app.forecasting.models import MODELS
 from app.rag.schemas import RAGAskRequest, RAGAskResponse
 from app.rag.service import FinancialRAGService
@@ -35,6 +36,7 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 app.include_router(research_router)
+app.include_router(financial_router)
 capacity = threading.BoundedSemaphore(4)
 
 
