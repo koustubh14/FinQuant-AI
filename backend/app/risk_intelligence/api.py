@@ -14,6 +14,7 @@ from app.risk_intelligence.portfolio import (
     analyze_portfolio_risk,
     normalize_holdings,
 )
+from app.risk_intelligence.rebalancing import simulate_portfolio_path
 from app.risk_intelligence.schemas import (
     AssetRiskRequest,
     AssetRiskResponse,
@@ -239,3 +240,52 @@ def risk_history(
     if rec is None:
         raise HTTPException(status_code=404, detail=f"Risk analysis ID not found: {analysis_id}")
     return rec
+
+
+@router.post("/portfolio/compare-rebalancing")
+def risk_portfolio_compare_rebalancing(
+    req: PortfolioRiskRequest,
+    provider: YahooProvider = Depends(get_risk_provider),
+):
+    """Compare BUY_AND_HOLD, MONTHLY, QUARTERLY, and CONSTANT_WEIGHT gross vs net."""
+    try:
+        norm_w, cash_w, warns = normalize_holdings(
+            req.holdings,
+            cash_weight=req.cash_weight,
+            allow_short_or_leverage=req.allow_short_or_leverage,
+        )
+        frames = {}
+        for h in req.holdings:
+            sym, _ = _to_yahoo(h.ticker)
+            frames[h.ticker] = provider.fetch(sym, req.period, optional=False).history
+        ret_df, _, align_warns = align_portfolio_returns(
+            frames, return_definition=req.return_definition, price_basis=req.price_basis
+        )
+        modes = ["BUY_AND_HOLD", "MONTHLY_REBALANCE", "QUARTERLY_REBALANCE", "CONSTANT_WEIGHT"]
+        comparisons = [
+            simulate_portfolio_path(
+                ret_df,
+                norm_w,
+                cash_weight=cash_w,
+                mode=m,  # type: ignore[arg-type]
+                annual_cash_return=req.annual_cash_return,
+                transaction_cost_bps=req.transaction_cost_bps,
+                slippage_bps=req.slippage_bps,
+            )
+            for m in modes
+        ]
+        return {
+            "tickers": list(ret_df.columns),
+            "observations": len(ret_df),
+            "window_start": ret_df.index[0].date().isoformat(),
+            "window_end": ret_df.index[-1].date().isoformat(),
+            "cash_return_assumption": req.annual_cash_return,
+            "transaction_cost_bps": req.transaction_cost_bps,
+            "slippage_bps": req.slippage_bps,
+            "comparisons": comparisons,
+            "warnings": warns + align_warns,
+        }
+    except AnalysisError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

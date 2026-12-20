@@ -696,10 +696,34 @@ export interface VaRBacktestResult {
   observations: number;
   exception_count: number;
   expected_exceptions: number;
+  significance_level?: number;
+  transition_counts?: Record<string, number>;
   kupiec_pvalue: number | null;
   kupiec_pass: boolean | null;
+  kupiec_interpretation?: string;
   christoffersen_pvalue: number | null;
+  christoffersen_interpretation?: string;
+  conditional_coverage_pvalue?: number | null;
+  conditional_coverage_interpretation?: string;
   es_z2_stat: number | null;
+  es_z2_pvalue?: number | null;
+  es_tail_observations?: number;
+  es_expected_tail_loss?: number | null;
+  es_realized_tail_loss?: number | null;
+  es_interpretation?: string;
   es_note: string;
   low_power_warning: string | null;
+}
+
+export interface RebalanceComparisonItem {
+  mode: string;
+  implied_rebalancing_assumption: string;
+  rebalance_events: number;
+  annualized_turnover: number;
+  total_cost_drag_fraction: number;
+  annual_cash_return_assumption: number;
+  transaction_cost_bps: number;
+  slippage_bps: number;
+  gross: { total_return: number; annualized_return: number; annualized_volatility: number; max_drawdown: number; var_95_1d: number; cvar_95_1d: number };
+  net: { total_return: number; annualized_return: number; annualized_volatility: number; max_drawdown: number; var_95_1d: number; cvar_95_1d: number };
 }

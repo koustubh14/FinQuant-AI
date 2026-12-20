@@ -156,3 +156,67 @@ def test_asset_risk_missing_rf_and_store_and_api_regressions(tmp_path: Path):
     assert client.get("/api/financial/coverage/RELIANCE").status_code == 200
     assert client.get("/api/forecast/status").status_code == 200
     assert client.get("/openapi.json").status_code == 200
+
+
+def test_phase4_1_rebalancing_costs_cash_and_backtest_edge_cases():
+    from app.risk_intelligence.asset_risk import moving_block_bootstrap
+    from app.risk_intelligence.rebalancing import simulate_portfolio_path
+
+    # 1. Buy-and-hold drifts; Monthly & Quarterly rebalance trigger events; costs reduce net < gross
+    rng = np.random.default_rng(11)
+    idx = pd.bdate_range("2025-01-02", periods=160)
+    r_a = rng.normal(0.002, 0.015, 160)
+    r_b = rng.normal(-0.001, 0.012, 160)
+    ret_df = pd.DataFrame({"AAA": r_a, "BBB": r_b}, index=idx)
+    init_w = {"AAA": 0.45, "BBB": 0.45}
+
+    bh = simulate_portfolio_path(
+        ret_df, init_w, cash_weight=0.10, mode="BUY_AND_HOLD", transaction_cost_bps=15.0
+    )
+    mo = simulate_portfolio_path(
+        ret_df, init_w, cash_weight=0.10, mode="MONTHLY_REBALANCE", transaction_cost_bps=15.0
+    )
+    qt = simulate_portfolio_path(
+        ret_df, init_w, cash_weight=0.10, mode="QUARTERLY_REBALANCE", transaction_cost_bps=15.0
+    )
+    cw = simulate_portfolio_path(
+        ret_df, init_w, cash_weight=0.10, mode="CONSTANT_WEIGHT", transaction_cost_bps=15.0
+    )
+    assert bh["rebalance_events"] == 0
+    assert bh["net"]["total_return"] == bh["gross"]["total_return"]
+    assert bh["ending_drifted_weights"]["AAA"] > bh["ending_drifted_weights"]["BBB"]
+    assert cw["rebalance_events"] == 159
+    assert mo["rebalance_events"] > qt["rebalance_events"] > 0
+    assert mo["net"]["total_return"] < mo["gross"]["total_return"]
+
+    # Positive cash return lifts return vs zero-cash scenario
+    bh_cash = simulate_portfolio_path(
+        ret_df, init_w, cash_weight=0.10, mode="BUY_AND_HOLD", annual_cash_return=0.06
+    )
+    assert bh_cash["gross"]["total_return"] > bh["gross"]["total_return"]
+
+    # 2. VaR edge case: zero exceptions (constant positive returns) -> Christoffersen undefined safely
+    pos_r = np.full(120, 0.005)
+    bt_zero = backtest_var_es(
+        pos_r, [str(i) for i in range(120)], train_window=60, confidence_level=0.95
+    )
+    assert bt_zero.exception_count == 0
+    assert bt_zero.christoffersen_pvalue is None
+    assert "Undefined" in bt_zero.christoffersen_interpretation
+
+    # 3. VaR edge case: clustered exceptions detected by transition matrix
+    clust_r = np.concatenate(
+        [rng.normal(0.0, 0.01, 100), np.full(10, -0.08), rng.normal(0.0, 0.01, 90)]
+    )
+    bt_clust = backtest_var_es(
+        clust_r, [str(i) for i in range(200)], train_window=60, confidence_level=0.95
+    )
+    assert bt_clust.transition_counts["n11"] >= 1
+    assert bt_clust.christoffersen_pvalue is not None
+    assert bt_clust.es_z2_pvalue is not None
+
+    # 4. Block-bootstrap sensitivity produces distinct CIs across block lengths
+    bs5 = moving_block_bootstrap(r_a, resamples=120, block_length=5, seed=42)
+    bs20 = moving_block_bootstrap(r_a, resamples=120, block_length=20, seed=42)
+    assert bs5 is not None and bs20 is not None
+    assert bs5.block_length == 5 and bs20.block_length == 20

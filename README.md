@@ -588,6 +588,21 @@ All existing Phase 1–3 endpoints and `BUY/HOLD/SELL` logic remain untouched.
   - `ewma`: `45` (`4.58%`), Kupiec `p=0.5381`, `ES Z2=-0.0386`
   - `historical`: `56` (`5.70%`), Kupiec `p=0.3263`, `ES Z2=-0.1393`
 
+### Phase 4.1: Backtesting Integrity, Portfolio Realism & Bootstrap Sensitivity
+
+- **Complete VaR/ES Backtesting (`backtest.py`):** Reports Kupiec POF, Christoffersen independence (with transition counts `n00..n11` and safe edge-case handling for `0`/all exceptions), Christoffersen Conditional Coverage, and **centered moving-block bootstrap Acerbi-Szekely `Z2` ES p-values** (`block=5`, `400` resamples, seed `42`). Explicitly distinguishes *failure to reject* from *proof a model is correct*; removed single green `"PASS"` badge from UI.
+  - `historical`: `56/49.1`, `Kupiec p=0.3263`, `Ind p=0.6437`, `CC p=0.5550`, `ES Z2=-0.1393 (boot p=0.1950)`
+  - `gaussian`: `46/49.1`, `Kupiec p=0.6414`, `Ind p=0.2334`, `CC p=0.4412`, `ES Z2=-0.0668 (boot p=0.3400)`
+  - `student_t`: `48/49.1`, `Kupiec p=0.8659`, `Ind p=0.2976`, `CC p=0.5731`, `ES Z2=+0.0099 (boot p=0.5275)`
+  - `ewma`: `45/49.1`, `Kupiec p=0.5381`, `Ind p=0.5191`, `CC p=0.6720`, `ES Z2=-0.0386 (boot p=0.4075)`
+- **Realistic Portfolio Rebalancing & Cost Model (`rebalancing.py`, `POST /api/risk/portfolio/compare-rebalancing`):** Supports `BUY_AND_HOLD`, `MONTHLY_REBALANCE`, `QUARTERLY_REBALANCE`, and `CONSTANT_WEIGHT` with explicit user-supplied cash return and bps transaction cost/slippage (`5y` NSE 4-stock + 10% cash, `0%` cash, `10 bps` txn cost):
+  - `BUY_AND_HOLD`: `0` events, `0.0%/yr` turnover, gross `1.30%` / net `1.30%`, vol `14.84%`
+  - `QUARTERLY_REBALANCE`: `20` events, `11.0%/yr` turnover, gross `3.56%` / net `3.46%`, vol `15.21%`
+  - `MONTHLY_REBALANCE`: `60` events, `21.7%/yr` turnover, gross `5.43%` / net `5.23%`, vol `15.19%`
+  - `CONSTANT_WEIGHT`: `1,234` events, `94.9%/yr` turnover, gross `5.04%` / net **`4.16%`** (`88 bps` cost drag), vol `15.20%`
+- **Bootstrap Block-Length Sensitivity (`block ∈ {5, 10, 20}`):** Portfolio vol 95% CIs remain stable (`[0.1423, 0.1611]`, `[0.1422, 0.1609]`, `[0.1404, 0.1618]`).
+- **Expanded Historical Stress Windows (`stress.py`):** Records `cumulative_loss`, `worst_session_loss`, and `recovery_sessions` (e.g., worst 60-session window `2026-01-01..2026-03-30`: `-19.87%`, worst day `-3.17%`, not yet recovered).
+
 ## Disclaimer
 
 Research and education only. Results are uncertain, provider data is unaudited,

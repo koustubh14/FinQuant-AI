@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   analyzeAssetRisk,
   analyzePortfolioRisk,
+  comparePortfolioRebalancing,
   stressTestPortfolio,
   validatePortfolioVaR,
 } from '../services/api'
@@ -9,6 +10,7 @@ import type {
   AssetRiskResponse,
   PortfolioHoldingInput,
   PortfolioRiskResponse,
+  RebalanceComparisonItem,
   VaRBacktestResult,
 } from '../types'
 
@@ -30,6 +32,9 @@ export function RiskIntelligenceWorkspace() {
 
   const [assetRes, setAssetRes] = useState<AssetRiskResponse | null>(null)
   const [portRes, setPortRes] = useState<PortfolioRiskResponse | null>(null)
+  const [rebalRes, setRebalRes] = useState<RebalanceComparisonItem[]>([])
+  const [costBps, setCostBps] = useState(10)
+  const [cashRetPct, setCashRetPct] = useState(0)
   const [stressRes, setStressRes] = useState<Record<string, unknown> | null>(null)
   const [btRes, setBtRes] = useState<VaRBacktestResult | null>(null)
 
@@ -49,14 +54,23 @@ export function RiskIntelligenceWorkspace() {
     setLoading(true)
     setError('')
     try {
-      const [p, s, b] = await Promise.all([
+      const [p, s, b, rb] = await Promise.all([
         analyzePortfolioRisk({ holdings: DEFAULT_HOLDINGS, cash_weight: 0.1, period, cov_estimator: 'ledoit_wolf' }),
         stressTestPortfolio({ holdings: DEFAULT_HOLDINGS, cash_weight: 0.1, period, reverse_stress_target_loss: 0.2 }),
         validatePortfolioVaR({ holdings: DEFAULT_HOLDINGS, cash_weight: 0.1, period, confidence_level: 0.95, method: 'historical' }),
+        comparePortfolioRebalancing({
+          holdings: DEFAULT_HOLDINGS,
+          cash_weight: 0.1,
+          period,
+          annual_cash_return: cashRetPct / 100,
+          transaction_cost_bps: costBps,
+          slippage_bps: 0,
+        }),
       ])
       setPortRes(p)
       setStressRes(s)
       setBtRes(b)
+      setRebalRes(rb.comparisons)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Portfolio risk failed.')
     } finally {
@@ -97,6 +111,29 @@ export function RiskIntelligenceWorkspace() {
             <option value="2y">2 years</option>
             <option value="5y">5 years</option>
           </select>
+        </label>
+        <label>
+          Txn Cost (bps)
+          <input
+            type="number"
+            min="0"
+            max="200"
+            value={costBps}
+            onChange={(e) => setCostBps(Number(e.target.value))}
+            style={{ width: 72 }}
+          />
+        </label>
+        <label>
+          Cash Ret (%)
+          <input
+            type="number"
+            min="0"
+            max="15"
+            step="0.5"
+            value={cashRetPct}
+            onChange={(e) => setCashRetPct(Number(e.target.value))}
+            style={{ width: 72 }}
+          />
         </label>
         <button type="button" className="primary-button" onClick={() => void runAsset()} disabled={loading}>
           Analyze Asset Risk
@@ -217,6 +254,34 @@ export function RiskIntelligenceWorkspace() {
             </div>
           </div>
           <p className="small muted">{portRes.concentration.note} Complete-case sessions: {portRes.covariance.complete_case_observations}.</p>
+          {rebalRes.length > 0 ? (
+            <table className="data-table" style={{ marginTop: '0.75rem' }}>
+              <thead>
+                <tr>
+                  <th>Construction Mode</th>
+                  <th>Rebalances</th>
+                  <th>Ann. Turnover</th>
+                  <th>Gross Return</th>
+                  <th>Net Return</th>
+                  <th>Net Vol</th>
+                  <th>Net Max DD</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rebalRes.map((rb) => (
+                  <tr key={rb.mode}>
+                    <td title={rb.implied_rebalancing_assumption}><strong>{rb.mode}</strong></td>
+                    <td>{rb.rebalance_events}</td>
+                    <td>{pct(rb.annualized_turnover, 1)}</td>
+                    <td>{pct(rb.gross.total_return)}</td>
+                    <td>{pct(rb.net.total_return)}</td>
+                    <td>{pct(rb.net.annualized_volatility)}</td>
+                    <td>{pct(rb.net.max_drawdown)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : null}
         </div>
       ) : null}
 
@@ -266,17 +331,35 @@ export function RiskIntelligenceWorkspace() {
         </div>
       ) : null}
 
-      {/* Tab E: Model Validation (VaR / ES Backtesting) */}
+      {/* Tab E: Model Validation (VaR / ES Backtesting — full statistical interpretation, NO green "PASS" badge) */}
       {tab === 'validation' && btRes ? (
-        <div className="small">
-          <p>
+        <div className="small" style={{ display: 'grid', gap: '0.4rem' }}>
+          <div>
             <strong>Method:</strong> {btRes.method} · <strong>Confidence:</strong> {(btRes.confidence_level * 100).toFixed(0)}% ·
-            <strong> Sessions:</strong> {btRes.observations} · <strong>Exceptions:</strong> {btRes.exception_count} (expected {btRes.expected_exceptions}) ·
-            <strong> Kupiec p:</strong> {btRes.kupiec_pvalue ?? 'N/A'} ({btRes.kupiec_pass ? 'PASS' : 'FAIL'}) ·
-            <strong> Christoffersen p:</strong> {btRes.christoffersen_pvalue ?? 'N/A'} ·
-            <strong> ES Z2:</strong> {btRes.es_z2_stat ?? 'N/A'}
-          </p>
-          <p className="muted">{btRes.es_note}</p>
+            <strong> α =</strong> {btRes.significance_level ?? 0.05} ·
+            <strong> Sessions:</strong> {btRes.observations} · <strong>Exceptions:</strong> {btRes.exception_count} (expected {btRes.expected_exceptions})
+          </div>
+          <div>
+            <strong>Kupiec Unconditional Coverage (p={btRes.kupiec_pvalue ?? 'N/A'}):</strong>{' '}
+            {btRes.kupiec_interpretation || 'See p-value.'}
+          </div>
+          <div>
+            <strong>Christoffersen Independence (p={btRes.christoffersen_pvalue ?? 'N/A'}):</strong>{' '}
+            {btRes.christoffersen_interpretation || 'See p-value.'}
+          </div>
+          <div>
+            <strong>Conditional Coverage (p={btRes.conditional_coverage_pvalue ?? 'N/A'}):</strong>{' '}
+            {btRes.conditional_coverage_interpretation || 'See p-value.'}
+          </div>
+          <div>
+            <strong>ES Acerbi-Szekely Z2 ({btRes.es_z2_stat ?? 'N/A'}, bootstrap p={btRes.es_z2_pvalue ?? 'N/A'}):</strong>{' '}
+            {btRes.es_interpretation || btRes.es_note}
+          </div>
+          {btRes.es_expected_tail_loss !== null && btRes.es_expected_tail_loss !== undefined ? (
+            <div className="muted">
+              Tail obs: {btRes.es_tail_observations} · Avg expected ES: {pct(btRes.es_expected_tail_loss)} · Avg realized tail loss: {pct(btRes.es_realized_tail_loss)}
+            </div>
+          ) : null}
           {btRes.low_power_warning ? <p style={{ color: '#b06000' }}>{btRes.low_power_warning}</p> : null}
         </div>
       ) : null}

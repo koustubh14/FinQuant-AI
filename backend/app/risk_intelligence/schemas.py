@@ -8,6 +8,9 @@ ReturnDefinition = Literal["simple", "log", "price"]
 PriceBasis = Literal["adjusted_close", "raw_close", "split_adjusted"]
 CovEstimator = Literal["sample", "ledoit_wolf"]
 VaRMethod = Literal["historical", "gaussian", "student_t", "ewma"]
+RebalanceMode = Literal[
+    "BUY_AND_HOLD", "MONTHLY_REBALANCE", "QUARTERLY_REBALANCE", "CONSTANT_WEIGHT"
+]
 
 
 class RiskProvenance(BaseModel):
@@ -171,6 +174,10 @@ class PortfolioRiskRequest(BaseModel):
     cov_estimator: CovEstimator = "ledoit_wolf"
     annual_risk_free_rate: float | None = Field(default=None, ge=0.0, le=0.30)
     allow_short_or_leverage: bool = False
+    rebalance_mode: RebalanceMode = "BUY_AND_HOLD"
+    annual_cash_return: float = Field(default=0.0, ge=-0.10, le=0.30)
+    transaction_cost_bps: float = Field(default=0.0, ge=0.0, le=500.0)
+    slippage_bps: float = Field(default=0.0, ge=0.0, le=500.0)
 
 
 class AssetContribution(BaseModel):
@@ -263,14 +270,30 @@ class VaRBacktestResult(BaseModel):
     exception_rate: float
     expected_rate: float
     expected_exceptions: float
+    significance_level: float = 0.05
+    transition_counts: dict[str, int] = Field(default_factory=dict)
     kupiec_lr_stat: float | None = None
     kupiec_pvalue: float | None = None
     kupiec_pass: bool | None = None
+    kupiec_interpretation: str = ""
     christoffersen_lr_ind: float | None = None
     christoffersen_pvalue: float | None = None
+    christoffersen_interpretation: str = ""
     conditional_coverage_lr: float | None = None
     conditional_coverage_pvalue: float | None = None
+    conditional_coverage_interpretation: str = ""
     es_z2_stat: float | None = None
+    es_z2_pvalue: float | None = None
+    es_tail_observations: int = 0
+    es_expected_tail_loss: float | None = None
+    es_realized_tail_loss: float | None = None
+    es_null_hypothesis: str = (
+        "H0: E[Z2] = 0 (correctly calibrated ES) vs H1: E[Z2] < 0 (under-estimated tail risk)."
+    )
+    es_calibration_method: str = "one_sided_bootstrap_z2_reference"
+    es_bootstrap_resamples: int = 0
+    es_bootstrap_seed: int = 42
+    es_interpretation: str = ""
     es_note: str
     low_power_warning: str | None = None
     recent_exceptions: list[dict[str, Any]] = Field(default_factory=list)

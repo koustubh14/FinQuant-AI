@@ -21,6 +21,7 @@ import type {
   PortfolioRiskResponse,
   RAGResponse,
   RAGStatus,
+  RebalanceComparisonItem,
   RetrievalStrategy,
   VaRBacktestResult,
 } from '../types'
@@ -200,6 +201,27 @@ export const validatePortfolioVaR = (payload: {
   method: 'historical' | 'gaussian' | 'student_t' | 'ewma'
 }) =>
   requestJson<VaRBacktestResult>('/api/risk/portfolio/validate', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload),
+  })
+
+export const comparePortfolioRebalancing = (payload: {
+  holdings: PortfolioHoldingInput[]
+  cash_weight: number
+  period: '1y' | '2y' | '5y'
+  annual_cash_return: number
+  transaction_cost_bps: number
+  slippage_bps: number
+}) =>
+  requestJson<{
+    tickers: string[]
+    observations: number
+    window_start: string
+    window_end: string
+    comparisons: RebalanceComparisonItem[]
+    warnings: string[]
+  }>('/api/risk/portfolio/compare-rebalancing', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify(payload),
