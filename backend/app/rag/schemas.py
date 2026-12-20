@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-RetrievalStrategy = Literal["bm25", "tfidf", "hybrid", "rrf", "rrf_reranked"]
+RetrievalStrategy = Literal["bm25", "tfidf", "dense", "hybrid", "rrf", "rrf_mmr", "rrf_reranked"]
 
 
 class FilingMetadata(BaseModel):
@@ -92,6 +92,7 @@ class EvidenceItem(BaseModel):
     source_url: str
     score: float
     excerpt: str
+    parent_context: str | None = None
 
 
 class TokenUsage(BaseModel):
@@ -113,6 +114,7 @@ class RetrievalMetadata(BaseModel):
     min_score_threshold: float | None = None
     llm_used: bool = False
     llm_model: str | None = None
+    verified_free_only: bool = True
 
 
 class LatencyInfo(BaseModel):

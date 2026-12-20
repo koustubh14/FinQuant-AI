@@ -1,17 +1,28 @@
-"""End-to-end RAG orchestration: RRF retrieval + rerank + SiliconFlow Qwen3-8B with safe fallback."""
+"""Zero-cost RAG orchestration: BM25 + TF-IDF + FAISS + RRF + MMR/CrossEncoder + Extractive default.
+
+Hosted SiliconFlow LLM is STRICTLY disabled by default and NEVER called unless both:
+  - FINQUANT_RAG_ENABLE_LLM=true
+  - FINQUANT_SILICONFLOW_VERIFIED_FREE=true
+  - SILICONFLOW_API_KEY is configured
+No paid fallback provider is ever invoked.
+"""
 
 import time
 
 from app.core.config import Settings
+from app.rag.dense_store import FaissDenseStore
 from app.rag.generator import (
+    detect_conflicting_disclosures,
     extract_evidence_answer,
     is_out_of_scope_temporal_query,
     is_prompt_injection,
     verify_citations,
 )
 from app.rag.llm import SiliconFlowClient, SiliconFlowError
-from app.rag.retriever import LexicalRetriever
+from app.rag.reranker import PassageReranker
+from app.rag.retriever import LexicalRetriever, expand_parent_context
 from app.rag.schemas import (
+    DocumentChunk,
     EvidenceItem,
     LatencyInfo,
     RAGAskRequest,
@@ -23,7 +34,10 @@ from app.rag.schemas import (
 from app.rag.vector_store import FilingChunkStore
 
 
-def _build_evidence(retrieved: list[RetrievedChunk]) -> list[EvidenceItem]:
+def _build_evidence(
+    retrieved: list[RetrievedChunk],
+    all_chunks: list[DocumentChunk],
+) -> list[EvidenceItem]:
     return [
         EvidenceItem(
             chunk_id=item.chunk.chunk_id,
@@ -35,6 +49,7 @@ def _build_evidence(retrieved: list[RetrievedChunk]) -> list[EvidenceItem]:
             source_url=item.chunk.source_url,
             score=round(item.score, 4),
             excerpt=item.chunk.text[:600] + ("…" if len(item.chunk.text) > 600 else ""),
+            parent_context=expand_parent_context(item.chunk, all_chunks),
         )
         for item in retrieved
     ]
@@ -60,25 +75,44 @@ def _source_documents(retrieved: list[RetrievedChunk]) -> list[dict[str, str | i
 
 
 class FinancialRAGService:
-    """RRF + rerank retrieval with optional SiliconFlow Qwen3-8B grounded generation."""
+    """Zero-cost local hybrid RAG service with optional gated SiliconFlow provider."""
 
     def __init__(
         self,
         config: Settings,
         *,
         chunk_store: FilingChunkStore | None = None,
+        dense_store: FaissDenseStore | None = None,
         retriever: LexicalRetriever | None = None,
         llm_client: SiliconFlowClient | None = None,
     ):
         self.config = config
         self.store = chunk_store or FilingChunkStore(config.rag_index_path)
+        self.dense_store = dense_store or FaissDenseStore(
+            config.rag_faiss_dir,
+            model_name=config.rag_dense_model,
+        )
+        self.reranker = PassageReranker(cross_encoder_model=config.rag_reranker_model)
         self.retriever = retriever or LexicalRetriever(
             self.store,
             default_strategy=config.rag_retrieval_strategy,
             min_score=config.rag_min_score,
             candidate_k=config.rag_candidate_k,
+            mmr_lambda=config.rag_mmr_lambda,
+            use_neural_reranker=config.rag_enable_neural_reranker,
+            reranker=self.reranker,
+            dense_store=self.dense_store,
         )
         self.llm = llm_client or SiliconFlowClient(config)
+
+    @property
+    def hosted_llm_allowed(self) -> bool:
+        """True ONLY when explicitly enabled AND verified free AND key configured."""
+        return (
+            self.config.rag_enable_llm
+            and self.config.siliconflow_verified_free
+            and self.llm.configured
+        )
 
     def _empty_retrieval_meta(
         self,
@@ -99,6 +133,7 @@ class FinancialRAGService:
             index_version=self.store.index_version,
             min_score_threshold=self.config.rag_min_score,
             llm_used=False,
+            verified_free_only=True,
         )
 
     def ask(self, request: RAGAskRequest) -> RAGAskResponse:
@@ -172,7 +207,7 @@ class FinancialRAGService:
                 latency=LatencyInfo(total_ms=round((time.perf_counter() - started) * 1000, 2)),
             )
 
-        # 3. Retrieve top-20 candidates, filter by metadata, fuse with RRF, and rerank
+        # 3. Pre-filtered retrieval (BM25 / TF-IDF / FAISS Dense / RRF / MMR / CrossEncoder)
         retrieved, retrieval_meta, retrieval_ms, rerank_ms = self.retriever.retrieve(
             request.question,
             ticker=request.ticker,
@@ -203,10 +238,21 @@ class FinancialRAGService:
                 warnings=["Retrieval returned zero chunks above the relevance threshold."],
             )
 
-        # 5. Grounded SiliconFlow Qwen3-8B generation (if enabled & configured)
-        should_use_llm = self.config.rag_enable_llm if request.use_llm is None else request.use_llm
+        conflicts = detect_conflicting_disclosures(retrieved)
+        evidence_items = _build_evidence(retrieved, self.store.chunks)
+        sources = _source_documents(retrieved)
+
+        # 5. Optional hosted SiliconFlow LLM — strictly gated for ₹0 compliance
+        request_wants_llm = (
+            self.config.rag_enable_llm if request.use_llm is None else request.use_llm
+        )
         fallback_reason: str | None = None
-        if should_use_llm and self.llm.configured:
+        if request_wants_llm and not self.config.siliconflow_verified_free:
+            fallback_reason = (
+                "Hosted SiliconFlow generation is disabled by zero-cost compliance "
+                "(FINQUANT_SILICONFLOW_VERIFIED_FREE=false). Showing evidence-extracted passages."
+            )
+        elif request_wants_llm and self.hosted_llm_allowed:
             try:
                 gen = self.llm.generate(request.question, retrieved)
                 citations, cite_warnings = verify_citations(
@@ -221,43 +267,18 @@ class FinancialRAGService:
                     warnings.append(
                         "Model output was not valid JSON; citation verification limited."
                     )
-                if gen.abstain:
-                    return RAGAskResponse(
-                        status="insufficient_evidence",
-                        answer_mode="siliconflow_llm",
-                        confidence=gen.confidence,  # type: ignore[arg-type]
-                        abstained=True,
-                        conflicting_disclosures=gen.conflicting_disclosures,
-                        ticker=request.ticker,
-                        answer=gen.answer,
-                        citations=citations,
-                        evidence=_build_evidence(retrieved),
-                        source_documents=_source_documents(retrieved),
-                        retrieval=retrieval_meta,
-                        latency=LatencyInfo(
-                            retrieval_ms=retrieval_ms,
-                            rerank_ms=rerank_ms,
-                            generation_ms=gen.latency_ms,
-                            total_ms=round((time.perf_counter() - started) * 1000, 2),
-                        ),
-                        token_usage=gen.token_usage,
-                        warnings=warnings,
-                    )
-                if not citations:
-                    warnings.append(
-                        "LLM answer lacked verifiable chunk citations; verify claims against evidence."
-                    )
+                all_conflicts = list(dict.fromkeys([*conflicts, *gen.conflicting_disclosures]))
                 return RAGAskResponse(
-                    status="answered",
+                    status="insufficient_evidence" if gen.abstain else "answered",
                     answer_mode="siliconflow_llm",
                     confidence=gen.confidence,  # type: ignore[arg-type]
-                    abstained=False,
-                    conflicting_disclosures=gen.conflicting_disclosures,
+                    abstained=gen.abstain,
+                    conflicting_disclosures=all_conflicts,
                     ticker=request.ticker,
                     answer=gen.answer,
                     citations=citations,
-                    evidence=_build_evidence(retrieved),
-                    source_documents=_source_documents(retrieved),
+                    evidence=evidence_items,
+                    source_documents=sources,
                     retrieval=retrieval_meta,
                     latency=LatencyInfo(
                         retrieval_ms=retrieval_ms,
@@ -269,23 +290,16 @@ class FinancialRAGService:
                     warnings=warnings,
                 )
             except SiliconFlowError as exc:
-                # Never silently switch to a paid provider; retain evidence-only fallback cleanly
                 fallback_reason = (
                     f"SiliconFlow unavailable ({exc.code}, HTTP {exc.status_code}): {exc} "
                     "Showing deterministic evidence-extracted passages instead."
                 )
 
-        # 6. Evidence-only extractive fallback (or explicit extractive mode)
+        # 6. Default zero-cost grounded extractive response
         extraction = extract_evidence_answer(request.question, retrieved)
         warnings = list(extraction.warnings)
         if fallback_reason:
             warnings.insert(0, fallback_reason)
-            answer_mode = "extractive_fallback"
-        elif should_use_llm and not self.llm.configured:
-            warnings.insert(
-                0,
-                "SILICONFLOW_API_KEY is not configured; returning evidence-extracted passages.",
-            )
             answer_mode = "extractive_fallback"
         else:
             answer_mode = "extractive"
@@ -295,12 +309,13 @@ class FinancialRAGService:
             answer_mode=answer_mode,  # type: ignore[arg-type]
             confidence="medium" if extraction.citations else "none",
             abstained=extraction.status != "answered",
+            conflicting_disclosures=conflicts,
             ticker=request.ticker,
             answer=extraction.answer,
             extracted_passages=extraction.extracted_passages,
             citations=extraction.citations,
-            evidence=_build_evidence(retrieved),
-            source_documents=_source_documents(retrieved),
+            evidence=evidence_items,
+            source_documents=sources,
             retrieval=retrieval_meta,
             latency=LatencyInfo(
                 retrieval_ms=retrieval_ms,

@@ -1,7 +1,12 @@
-"""Candidate reranker: optional local CrossEncoder (BAAI/bge-reranker-v2-m3) or lexical reranker."""
+"""Candidate reranker: actual local CrossEncoder OR clearly labeled lexical overlap reranker.
+
+Never labels lexical reranking as neural reranking.
+Default neural model: `cross-encoder/ms-marco-MiniLM-L-6-v2` (~90 MB, CPU-friendly).
+"""
 
 import re
 import time
+from typing import Any
 
 from app.rag.schemas import RetrievedChunk
 
@@ -9,21 +14,30 @@ WORD_RE = re.compile(r"[a-z0-9]{2,}")
 
 
 class PassageReranker:
-    """Reranks top-k candidate chunks using local cross-encoder if available, else lexical scoring."""
+    """Reranks candidate chunks with local CrossEncoder when enabled & installed."""
 
-    def __init__(self, *, cross_encoder_model: str = "BAAI/bge-reranker-v2-m3"):
+    def __init__(
+        self,
+        *,
+        cross_encoder_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2",
+        device: str = "cpu",
+    ):
         self.cross_encoder_model = cross_encoder_model
-        self._encoder = None
+        self.device = device
+        self._encoder: Any = None
         self._tried_load = False
+        self.model_load_ms: float = 0.0
 
-    def _try_load_encoder(self):
+    def _try_load_encoder(self) -> Any:
         if self._tried_load:
             return self._encoder
         self._tried_load = True
         try:
             from sentence_transformers import CrossEncoder
 
-            self._encoder = CrossEncoder(self.cross_encoder_model)
+            t0 = time.perf_counter()
+            self._encoder = CrossEncoder(self.cross_encoder_model, device=self.device)
+            self.model_load_ms = round((time.perf_counter() - t0) * 1000, 2)
         except Exception:
             self._encoder = None
         return self._encoder
@@ -34,32 +48,37 @@ class PassageReranker:
         candidates: list[RetrievedChunk],
         *,
         top_k: int = 5,
-        use_cross_encoder: bool = False,
+        use_cross_encoder: bool = True,
     ) -> tuple[list[RetrievedChunk], str, float]:
-        """Return (reranked_top_k, reranker_mode, rerank_ms)."""
-        started = time.perf_counter()
+        """Return (reranked_top_k, honest_reranker_mode, rerank_ms)."""
         if not candidates:
             return [], "none", 0.0
 
         encoder = self._try_load_encoder() if use_cross_encoder else None
         if encoder is not None:
+            started = time.perf_counter()
             pairs = [(question, f"{c.chunk.section}\n{c.chunk.text}") for c in candidates]
             raw_scores = encoder.predict(pairs)
-            scored = [
-                (float(s), idx, item) for idx, (s, item) in enumerate(zip(raw_scores, candidates))
-            ]
-            scored.sort(key=lambda x: (-x[0], x[1]))
-            reranked = [
-                RetrievedChunk(chunk=item.chunk, score=round(max(0.0, score), 4), rank=rank)
-                for rank, (score, _, item) in enumerate(scored[:top_k], start=1)
-            ]
-            return (
-                reranked,
-                f"cross-encoder:{self.cross_encoder_model}",
-                round((time.perf_counter() - started) * 1000, 2),
-            )
+            # Sigmoid-normalize unbounded MiniLM logits into (0, 1) for readable scoring
+            import math
 
-        # Deterministic lightweight reranker (coverage + phrase proximity + base RRF score)
+            norm_scores = [
+                1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, float(s))))) for s in raw_scores
+            ]
+            scored = [
+                (norm_scores[idx], float(raw_scores[idx]), idx, item)
+                for idx, item in enumerate(candidates)
+            ]
+            scored.sort(key=lambda x: (-x[1], x[2]))
+            reranked = [
+                RetrievedChunk(chunk=item.chunk, score=round(prob, 4), rank=rank)
+                for rank, (prob, _, _, item) in enumerate(scored[:top_k], start=1)
+            ]
+            elapsed = round((time.perf_counter() - started) * 1000, 2)
+            return reranked, f"neural-cross-encoder:{self.cross_encoder_model}", elapsed
+
+        # Explicitly labeled NON-NEURAL fallback
+        started = time.perf_counter()
         q_lower = question.lower()
         q_terms = set(WORD_RE.findall(q_lower))
         q_bigrams = {
@@ -84,4 +103,4 @@ class PassageReranker:
             for rank, (score, _, item) in enumerate(scored_items[:top_k], start=1)
         ]
         elapsed = round((time.perf_counter() - started) * 1000, 2)
-        return reranked, "lexical-reranker", elapsed
+        return reranked, "lexical-overlap-reranker", elapsed

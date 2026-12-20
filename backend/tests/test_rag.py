@@ -17,6 +17,7 @@ from app.rag.evaluation import (
     recall_at_k,
 )
 from app.rag.generator import (
+    detect_conflicting_disclosures,
     extract_evidence_answer,
     is_out_of_scope_temporal_query,
     is_prompt_injection,
@@ -24,7 +25,13 @@ from app.rag.generator import (
 )
 from app.rag.llm import SiliconFlowClient, SiliconFlowError, redact_secrets
 from app.rag.loader import compute_document_hash, load_html_filing
-from app.rag.retriever import LexicalRetriever, reciprocal_rank_fusion
+from app.rag.reranker import PassageReranker
+from app.rag.retriever import (
+    LexicalRetriever,
+    expand_parent_context,
+    mmr_select,
+    reciprocal_rank_fusion,
+)
 from app.rag.schemas import (
     DocumentChunk,
     DocumentSection,
@@ -359,6 +366,8 @@ def test_service_falls_back_to_extractive_on_siliconflow_429(tmp_path, monkeypat
     monkeypatch.setattr(httpx, "post", mock_429)
     cfg = Settings(
         FINQUANT_RAG_INDEX_PATH=index_path,
+        FINQUANT_RAG_ENABLE_LLM=True,
+        FINQUANT_SILICONFLOW_VERIFIED_FREE=True,
         SILICONFLOW_API_KEY="pk-fallback-test-secret",
         SILICONFLOW_MAX_RETRIES=0,
     )
@@ -369,6 +378,94 @@ def test_service_falls_back_to_extractive_on_siliconflow_429(tmp_path, monkeypat
     assert resp.citations[0].chunk_id == "AAPL-2026-SUPPLY"
     assert "pk-fallback-test-secret" not in resp.model_dump_json()
     assert any("rate_limited" in w for w in resp.warnings)
+
+
+def test_siliconflow_disabled_by_default_zero_cost_gate(tmp_path, monkeypatch):
+    index_path = tmp_path / "rag_index.json"
+    export_chunk_index(
+        index_path,
+        _sample_filing("AAPL", 2026),
+        [
+            _sample_chunk(
+                "AAPL-2026-SUPPLY",
+                ticker="AAPL",
+                text="Supply chain manufacturing depends on partners outside the United States.",
+            )
+        ],
+    )
+    monkeypatch.setattr(
+        httpx,
+        "post",
+        lambda *a, **kw: (_ for _ in ()).throw(
+            AssertionError("Hosted SiliconFlow must not be called unless verified free")
+        ),
+    )
+    cfg = Settings(
+        FINQUANT_RAG_INDEX_PATH=index_path,
+        SILICONFLOW_API_KEY="pk-should-never-be-called",
+    )
+    service = FinancialRAGService(cfg, chunk_store=FilingChunkStore(index_path))
+    assert service.hosted_llm_allowed is False
+    resp = service.ask(
+        RAGAskRequest(ticker="AAPL", question="What are supply chain dependencies?", use_llm=True)
+    )
+    assert resp.status == "answered"
+    assert resp.answer_mode == "extractive_fallback"
+    assert resp.retrieval.llm_used is False
+    assert any("zero-cost compliance" in w for w in resp.warnings)
+
+
+def test_mmr_parent_context_conflicting_disclosures_and_honest_reranker():
+    from sklearn.feature_extraction.text import TfidfVectorizer
+
+    docs = [
+        "Apple supply chain manufacturing risk",
+        "Apple supply chain manufacturing risk in Asia",
+        "Apple services gross margin percentage",
+    ]
+    mat = TfidfVectorizer().fit_transform(docs)
+    diverse = mmr_select([0, 1, 2], {0: 1.0, 1: 0.95, 2: 0.8}, mat, top_k=2, lambda_mult=0.5)
+    assert diverse[0] == 0
+    assert diverse[1] == 2  # picks diverse doc 2 over near-duplicate doc 1
+
+    c0 = _sample_chunk("AAPL-2026-0", ticker="AAPL", fy=2026, section="Item 1A")
+    c0.chunk_index = 0
+    c1 = _sample_chunk(
+        "AAPL-2026-1", ticker="AAPL", fy=2026, section="Item 1A", text="Adjacent sibling detail."
+    )
+    c1.chunk_index = 1
+    c_other = _sample_chunk(
+        "MSFT-2026-2", ticker="MSFT", fy=2026, section="Item 1A", text="Other company."
+    )
+    c_other.chunk_index = 1
+    expanded = expand_parent_context(c0, [c0, c1, c_other])
+    assert expanded is not None and "Adjacent sibling detail." in expanded
+    assert "Other company." not in expanded
+
+    # Multi-year / conflicting percentage detection
+    r2026 = RetrievedChunk(
+        chunk=_sample_chunk(
+            "AAPL-2026-GM", fy=2026, text="Products gross margin was 39.3% in FY2026."
+        ),
+        score=0.9,
+        rank=1,
+    )
+    r2025 = RetrievedChunk(
+        chunk=_sample_chunk(
+            "AAPL-2025-GM", fy=2025, text="Products gross margin was 36.8% in FY2025."
+        ),
+        score=0.8,
+        rank=2,
+    )
+    conflicts = detect_conflicting_disclosures([r2026, r2025])
+    assert any("multiple fiscal years" in n for n in conflicts)
+    assert any("gross margin" in n for n in conflicts)
+
+    # Lexical reranker MUST never claim to be neural
+    reranker = PassageReranker()
+    _, mode, _ = reranker.rerank("gross margin", [r2026, r2025], top_k=2, use_cross_encoder=False)
+    assert mode == "lexical-overlap-reranker"
+    assert "neural" not in mode
 
 
 def test_citation_verification_drops_hallucinated_ids():

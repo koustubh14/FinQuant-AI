@@ -120,6 +120,44 @@ def _extract_best_sentences(
     return [s[:420] + ("…" if len(s) > 420 else "") for s in chosen]
 
 
+def detect_conflicting_disclosures(retrieved: list[RetrievedChunk]) -> list[str]:
+    """Deterministically flag multi-year or divergent numerical disclosures in retrieved evidence.
+
+    Does not judge truthfulness; alerts the analyst to inspect differing disclosures directly.
+    """
+    notes: list[str] = []
+    years = sorted({item.chunk.fiscal_year for item in retrieved})
+    if len(years) > 1:
+        notes.append(
+            f"Retrieved evidence spans multiple fiscal years ({', '.join(f'FY{y}' for y in years)}); "
+            "compare disclosures carefully before combining figures."
+        )
+    doc_hashes = sorted({item.chunk.document_hash[:8] for item in retrieved})
+    if len(doc_hashes) > 1:
+        notes.append(
+            "Retrieved evidence comes from multiple distinct filings; verify filing dates and restatements."
+        )
+    # Check for differing percentage values tagged to the same major line item
+    pct_by_label: dict[str, set[str]] = {}
+    metric_labels = ("gross margin", "effective tax rate", "iphone", "services", "products")
+    for label in metric_labels:
+        pattern = re.compile(
+            rf"\b{re.escape(label)}\b[^.\n]{{0,40}}?(\d{{1,2}}\.\d+%)", re.IGNORECASE
+        )
+        for item in retrieved:
+            for pct in pattern.findall(item.chunk.text):
+                pct_by_label.setdefault(label, set()).add(
+                    f"{pct} (FY{item.chunk.fiscal_year}, {item.chunk.chunk_id})"
+                )
+    for label, vals in pct_by_label.items():
+        raw_nums = {v.split()[0] for v in vals}
+        if len(raw_nums) > 1:
+            notes.append(
+                f"Multiple percentage figures found for '{label}': {', '.join(sorted(vals)[:3])}."
+            )
+    return notes
+
+
 class ExtractionResult:
     def __init__(
         self,

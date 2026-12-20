@@ -58,9 +58,10 @@ export interface RAGEvidence {
   source_url: string;
   score: number;
   excerpt: string;
+  parent_context?: string | null;
 }
 
-export type RetrievalStrategy = 'bm25' | 'tfidf' | 'hybrid' | 'rrf' | 'rrf_reranked';
+export type RetrievalStrategy = 'bm25' | 'tfidf' | 'dense' | 'hybrid' | 'rrf' | 'rrf_mmr' | 'rrf_reranked';
 
 export interface RAGResponse {
   status: 'answered' | 'insufficient_evidence' | 'no_documents' | 'blocked';
@@ -87,6 +88,7 @@ export interface RAGResponse {
     min_score_threshold: number | null;
     llm_used: boolean;
     llm_model: string | null;
+    verified_free_only?: boolean;
   };
   latency: {
     retrieval_ms: number;
@@ -105,11 +107,18 @@ export interface RAGResponse {
 
 export interface RAGStatus {
   ready: boolean;
+  zero_cost_compliant?: boolean;
   mode: 'siliconflow_llm' | 'extractive';
+  hosted_llm_enabled?: boolean;
+  siliconflow_verified_free?: boolean;
   llm_provider: string;
   llm_configured: boolean;
   llm_model: string;
   requires_api_key_for_llm: boolean;
+  dense_index_ready?: boolean;
+  dense_model?: string;
+  reranker_model?: string;
+  neural_reranker_enabled?: boolean;
   default_strategy: RetrievalStrategy;
   available_strategies: RetrievalStrategy[];
   available_tickers: string[];

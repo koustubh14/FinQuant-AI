@@ -1,7 +1,8 @@
-"""Reproducible evaluation comparing BM25, TF-IDF, RRF, and RRF+Rerank retrieval.
+"""Reproducible benchmark comparing BM25, TF-IDF, Dense (FAISS), Hybrid, RRF, RRF+MMR,
+and RRF+Neural Reranker retrieval strategies.
 
-Separates deterministic retrieval metrics from LLM generation metrics (which are reported
-as honestly unmeasured when SILICONFLOW_API_KEY is missing or rate-limited).
+Records exact model names, active backends (never labels lexical reranking as neural),
+model load latency, inference latency, denominators, and honest zero-cost status.
 Uses repository-relative paths only.
 """
 
@@ -39,6 +40,8 @@ def _evaluate_strategy(
     rows: list[dict] = []
     answerable_total = sum(1 for ex in examples if ex.expected_answerable)
     unanswerable_total = sum(1 for ex in examples if not ex.expected_answerable)
+    observed_dense = "unavailable"
+    observed_reranker = "none"
 
     for ex in examples:
         t0 = time.perf_counter()
@@ -52,6 +55,11 @@ def _evaluate_strategy(
             )
         )
         wall_ms = round((time.perf_counter() - t0) * 1000, 2)
+        if response.retrieval.dense_backend != "unavailable":
+            observed_dense = response.retrieval.dense_backend
+        if response.retrieval.reranker_mode != "none":
+            observed_reranker = response.retrieval.reranker_mode
+
         retrieved_ids = [ev.chunk_id for ev in response.evidence]
         cited_ids = [c.chunk_id for c in response.citations]
         abstained = is_abstention_status(response.status)
@@ -110,6 +118,8 @@ def _evaluate_strategy(
 
     summary = {
         "strategy": strategy,
+        "dense_backend": observed_dense,
+        "reranker_mode": observed_reranker,
         "examples_total": len(examples),
         "answerable_total": answerable_total,
         "unanswerable_total": unanswerable_total,
@@ -128,32 +138,38 @@ def _evaluate_strategy(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Evaluate FinQuant AI RAG retrieval strategies.")
+    parser = argparse.ArgumentParser(description="Benchmark FinQuant AI zero-cost RAG strategies.")
     parser.add_argument(
         "--golden",
         type=Path,
         default=BACKEND / "evaluations" / "rag_golden_set.jsonl",
-        help="Path to golden evaluation JSONL file.",
     )
-    parser.add_argument("--top-k", type=int, default=5, help="Cutoff K for retrieval metrics.")
+    parser.add_argument("--top-k", type=int, default=5)
     parser.add_argument(
         "--strategy",
-        choices=["all", "bm25", "tfidf", "hybrid", "rrf", "rrf_reranked"],
+        choices=["all", "bm25", "tfidf", "dense", "hybrid", "rrf", "rrf_mmr", "rrf_reranked"],
         default="all",
-        help="Retrieval strategy to evaluate (default: all).",
     )
     parser.add_argument(
         "--out-dir",
         type=Path,
         default=BACKEND / "evaluations" / "reports",
-        help="Directory for JSON and CSV evaluation reports.",
     )
     args = parser.parse_args()
 
     examples = load_golden_set(args.golden)
     service = FinancialRAGService(settings)
+    dense_ready = service.dense_store.load()
+    if dense_ready:
+        # Warm up CPU embedding model so per-query latency excludes one-time download/load
+        service.dense_store.encode_query("warmup")
+    if settings.rag_enable_neural_reranker:
+        service.reranker._try_load_encoder()
+
     strategies: list[RetrievalStrategy] = (
-        ["bm25", "tfidf", "rrf", "rrf_reranked"] if args.strategy == "all" else [args.strategy]  # type: ignore[list-item]
+        ["bm25", "tfidf", "dense", "hybrid", "rrf", "rrf_mmr", "rrf_reranked"]
+        if args.strategy == "all"
+        else [args.strategy]  # type: ignore[list-item]
     )
 
     try:
@@ -164,6 +180,13 @@ def main() -> None:
     summaries: dict[str, dict] = {}
     all_rows: list[dict] = []
     for strat in strategies:
+        if strat == "dense" and not dense_ready:
+            summaries[strat] = {
+                "strategy": strat,
+                "status": "not_run_no_local_faiss_index",
+                "metrics": None,
+            }
+            continue
         summary, rows = _evaluate_strategy(service, examples, strategy=strat, k=args.top_k)
         summaries[strat] = summary
         all_rows.extend(rows)
@@ -173,23 +196,22 @@ def main() -> None:
         "index_version": service.store.index_version,
         "chunk_count": len(service.store.chunks),
         "top_k": args.top_k,
-        "dense_retrieval": {
-            "status": "not_run_no_local_faiss_index",
-            "note": (
-                "BAAI/bge-m3 and BAAI/bge-reranker-v2-m3 returned HTTP 400 (Model does not exist) "
-                "on api.siliconflow.com/v1. Optional local FAISS + sentence-transformers support is "
-                "available via `uv sync --group dense`."
-            ),
+        "recurring_inference_cost_inr": 0,
+        "hosted_llm_enabled": service.hosted_llm_allowed,
+        "model_load_costs": {
+            "dense_model": service.dense_store.model_name,
+            "dense_index_ready": dense_ready,
+            "dense_model_load_ms": service.dense_store.model_load_ms,
+            "reranker_model": service.reranker.cross_encoder_model,
+            "reranker_model_load_ms": service.reranker.model_load_ms,
         },
         "generation_evaluation": {
-            "status": "not_measured",
-            "provider": "siliconflow",
-            "model": settings.siliconflow_model,
+            "status": "disabled_zero_cost_compliance",
             "faithfulness": None,
             "answer_relevance": None,
             "note": (
-                "Separated from deterministic retrieval metrics. Live SiliconFlow Qwen/Qwen3-8B "
-                "probe returned HTTP 429 (50602: TPM limit reached) on the test account."
+                "Hosted LLM generation is disabled by default to enforce ₹0 recurring cost. "
+                "Default responses are verbatim extractive passages with verified citations."
             ),
         },
         "retrieval_strategies": summaries,

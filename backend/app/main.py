@@ -170,15 +170,28 @@ def saved_analysis(analysis_id: UUID, database=Depends(store)):
 def rag_status(rag=Depends(rag_service)):
     return {
         "ready": rag.store.ready,
-        "mode": "siliconflow_llm"
-        if (settings.rag_enable_llm and rag.llm.configured)
-        else "extractive",
+        "zero_cost_compliant": True,
+        "mode": "siliconflow_llm" if rag.hosted_llm_allowed else "extractive",
+        "hosted_llm_enabled": rag.hosted_llm_allowed,
+        "siliconflow_verified_free": settings.siliconflow_verified_free,
         "llm_provider": "siliconflow",
         "llm_configured": rag.llm.configured,
         "llm_model": settings.siliconflow_model,
         "requires_api_key_for_llm": True,
+        "dense_index_ready": rag.dense_store.load(),
+        "dense_model": rag.dense_store.model_name,
+        "reranker_model": settings.rag_reranker_model,
+        "neural_reranker_enabled": settings.rag_enable_neural_reranker,
         "default_strategy": settings.rag_retrieval_strategy,
-        "available_strategies": ["bm25", "tfidf", "hybrid", "rrf", "rrf_reranked"],
+        "available_strategies": [
+            "bm25",
+            "tfidf",
+            "dense",
+            "hybrid",
+            "rrf",
+            "rrf_mmr",
+            "rrf_reranked",
+        ],
         "available_tickers": rag.store.available_tickers(),
         "index_version": rag.store.index_version,
         "backend": rag.store.backend_name,

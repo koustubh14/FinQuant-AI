@@ -26,7 +26,9 @@ const MODE_LABELS: Record<RAGResponse['answer_mode'], string> = {
 
 const STRATEGY_LABELS: Record<RetrievalStrategy, string> = {
   rrf_reranked: 'RRF + Rerank (top-20 → top-K)',
+  rrf_mmr: 'RRF + MMR Diversity',
   rrf: 'Hybrid RRF',
+  dense: 'Dense FAISS (local BGE)',
   hybrid: 'Hybrid (Weighted)',
   bm25: 'Okapi BM25',
   tfidf: 'TF-IDF Cosine',
@@ -95,17 +97,17 @@ export function ResearchAssistant({ defaultTicker = 'AAPL' }: { defaultTicker?: 
           <h2>Ask Financial Research</h2>
         </div>
         <span className="tag">
-          {status?.llm_configured
+          {status?.hosted_llm_enabled
             ? `${status.chunk_count} chunks · ${status.llm_model}`
-            : `${status?.chunk_count ?? 50} chunks · Evidence fallback ready`}
+            : `₹0 Zero-Cost · ${status?.chunk_count ?? 50} chunks · Extractive`}
         </span>
       </div>
 
       <p className="small muted">
-        Retrieves top-20 filing candidates using <strong>BM25 + TF-IDF Reciprocal Rank Fusion</strong>{' '}
-        with reranking, then generates a citation-grounded response via <strong>SiliconFlow Qwen3-8B</strong>{' '}
-        when available — or falls back cleanly to <strong>verbatim evidence-extracted passages</strong>{' '}
-        when unconfigured or rate-limited. Quantitative Python outputs are never modified.
+        Zero-cost local retrieval (<strong>BM25 + TF-IDF + FAISS dense + RRF + MMR/CrossEncoder</strong>)
+        over official annual filings. Responses are <strong>evidence-extracted verbatim by default</strong>{' '}
+        with verified citations; hosted LLM generation is disabled unless explicitly verified free.
+        Quantitative Python outputs are never modified.
       </p>
 
       <form className="rag-form" onSubmit={handleSubmit}>
@@ -266,6 +268,11 @@ export function ResearchAssistant({ defaultTicker = 'AAPL' }: { defaultTicker?: 
                       <span className="mono small">score {ev.score.toFixed(3)}</span>
                     </div>
                     <p className="small">{ev.excerpt}</p>
+                    {ev.parent_context ? (
+                      <p className="small muted">
+                        <b>Adjacent section context:</b> {ev.parent_context}
+                      </p>
+                    ) : null}
                     <small className="mono muted">{ev.chunk_id}</small>
                   </div>
                 ))}

@@ -270,77 +270,87 @@ or production monitoring is included. SQLite is for local research, with no
 retention policy yet. See [technical report](docs/TECHNICAL_REPORT.md) and
 [honest scorecard](docs/PROJECT_SCORECARD.md).
 
-## Financial RAG Assistant (RRF + Rerank + SiliconFlow Qwen3-8B)
+## Financial RAG Assistant (₹0 Zero-Cost Hybrid + Local Neural Reranking)
 
 A separate RAG subsystem (`backend/app/rag/`) answers research questions over
-official SEC EDGAR filings using **BM25 + TF-IDF Reciprocal Rank Fusion (RRF)**,
-top-20 candidate **reranking**, optional local **FAISS + `sentence-transformers`**,
-and hosted **`Qwen/Qwen3-8B`** via **SiliconFlow's OpenAI-compatible Chat
-Completions API** — with deterministic **evidence-only fallback** whenever the
-key is missing, rate-limited (`429`), or unavailable. **No Gemini, no Ollama,
-and no paid fallback providers are used in this subsystem.** Quantitative Python
-calculations and `BUY/HOLD/SELL` recommendations are never modified.
+official SEC EDGAR filings with **₹0 recurring inference cost**. Hosted LLM calls
+(SiliconFlow `Qwen/Qwen3-8B`) are **strictly disabled by default**
+(`FINQUANT_RAG_ENABLE_LLM=false`, `FINQUANT_SILICONFLOW_VERIFIED_FREE=false`) and
+never invoked unless explicitly verified free. Quantitative Python calculations
+and `BUY/HOLD/SELL` recommendations are never modified.
 
 ```mermaid
 flowchart LR
   EDGAR[SEC EDGAR AAPL FY2026 10-K] --> LOAD[HTML / PDF Loader]
-  LOAD --> CHUNK[Section-Aware Chunker]
-  CHUNK --> BUNDLE[Read-Only Bundled JSON Index<br/>50 chunks, 129 KB]
-  Q[User Question + Ticker + Strategy] --> GUARD[Deterministic Safety &<br/>Temporal Guards]
-  GUARD --> RET[Metadata-Filtered Top-20 Retrieval<br/>BM25 + TF-IDF + optional FAISS]
+  LOAD --> CHUNK[Section-Aware Chunker<br/>Tables Preserved]
+  CHUNK --> BUNDLE[rag_index.json<br/>50 chunks, 129 KB]
+  CHUNK --> FAISS[Persisted Local FAISS Index<br/>BAAI/bge-small-en-v1.5, 384-dim, 77 KB]
+  Q[User Question + Ticker + FY] --> GUARD[Safety & Temporal Guards]
+  GUARD --> FILTER[Pre-Retrieval Metadata Filter<br/>ticker / fiscal_year / doc_type]
+  FILTER --> RET[BM25 + TF-IDF + FAISS Dense]
   BUNDLE --> RET
+  FAISS --> RET
   RET --> RRF[Reciprocal Rank Fusion<br/>k=60]
-  RRF --> RR[Candidate Reranker<br/>Top 5-8 passages]
-  RR --> LLM[SiliconFlow Qwen3-8B<br/>Strict JSON + Citations]
-  RR --> FB[Verbatim Evidence Fallback<br/>on missing key / 429 / 5xx]
-  LLM --> VER[Citation ID Verification]
-  FB --> VER
+  RRF --> MMR[Optional MMR Diversity]
+  RRF --> CE[Local CrossEncoder Reranker<br/>ms-marco-MiniLM-L-6-v2]
+  CE --> EXT[Verbatim Extractive Answerer<br/>Parent-Child Context + Conflict Check]
+  EXT --> VER[Citation ID Verification]
   VER --> API[POST /api/rag/ask]
   API --> UI[Ask Financial Research Panel]
 ```
 
-### Live SiliconFlow Model Verification (Account Probe)
+### Zero-Cost Hardware & Model Profile (Windows 11, 16 GB RAM, CPU / Intel Iris Xe)
 
-Directly probed against `https://api.siliconflow.com/v1`:
+| Component | Model / Method | Size / Footprint | Recurring Cost |
+| --- | --- | --- | --- |
+| Dense embeddings | `BAAI/bge-small-en-v1.5` (CPU, L2-normalized) | ~133 MB model, `76.8 KB` FAISS index (`384`-dim) | **₹0** |
+| Neural reranker | `cross-encoder/ms-marco-MiniLM-L-6-v2` (CPU) | ~90 MB model | **₹0** |
+| Sparse retrieval | Okapi BM25 + `scikit-learn` TF-IDF (1–2 n-grams) | Built-in | **₹0** |
+| Answer mode (default) | Verbatim extractive + parent-child expansion + conflict check | Built-in | **₹0** |
+| Hosted LLM (optional) | SiliconFlow `Qwen/Qwen3-8B` | Disabled by default | Requires explicit `FINQUANT_SILICONFLOW_VERIFIED_FREE=true` |
 
-| Model | Endpoint Status | Zero-Cost Access Verified? |
-| --- | --- | --- |
-| `Qwen/Qwen3-8B` | Listed in `/v1/models`; `POST /chat/completions` returned `HTTP 429 (50602: TPM limit reached)` | **No** (public pricing lists `$0.06 / 1M` tokens; rate-limited on test account) |
-| `BAAI/bge-m3` | `POST /embeddings` returned `HTTP 400 (20012: Model does not exist)` | **No** (not available on `api.siliconflow.com/v1`) |
-| `BAAI/bge-reranker-v2-m3` | `POST /rerank` returned `HTTP 400 (20012: Model does not exist)` | **No** (not available on `api.siliconflow.com/v1`) |
+One-time measured local CPU load times (`backend/evaluations/reports/rag_eval_report.json`):
+- `BAAI/bge-small-en-v1.5` load: **`5,775 ms`** (encode 50 chunks once: **`8,078 ms`**)
+- `cross-encoder/ms-marco-MiniLM-L-6-v2` load: **`15,140 ms`**
 
-Optional local dense embeddings (`faiss-cpu` + `sentence-transformers`) and local
-cross-encoder reranking are isolated under `uv sync --group dense` so Vercel's
-serverless bundle stays small.
+### Measured 7-Strategy Benchmark (24-Item Golden Set, K=5, Real Local CPU Execution)
 
-### Server-Side Environment Variables (Never Exposed to Frontend)
+Evaluated on `backend/evaluations/rag_golden_set.jsonl` (18 answerable AAPL items +
+6 unanswerable/cross-company/prompt-injection items). Recurring inference cost: **₹0**.
 
-- `SILICONFLOW_API_KEY` — SiliconFlow Bearer token (never logged or returned).
-- `SILICONFLOW_BASE_URL` — defaults to `https://api.siliconflow.com/v1`.
-- `SILICONFLOW_MODEL` — defaults to `Qwen/Qwen3-8B`.
-- `FINQUANT_RAG_ENABLE_LLM` — defaults to `true`.
-- `FINQUANT_RAG_STRATEGY` — defaults to `rrf_reranked` (`bm25`, `tfidf`, `hybrid`, `rrf`, `rrf_reranked`).
+| Strategy | Dense Backend | Reranker Mode | P@5 | R@5 | Hit Rate@5 | MRR@5 | nDCG@5 | Citation Prec. | Abstention | Avg Total ms |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | :---: | ---: |
+| **BM25** | `unavailable` | `none` | `0.2333` | `0.7037` | `0.8333` | `0.6806` | `0.6148` | `1.0000` | `6/6` | `23.06` |
+| **TF-IDF** | `unavailable` | `none` | `0.2000` | `0.6018` | `0.7778` | `0.6500` | `0.5566` | `1.0000` | `6/6` | `22.87` |
+| **Dense (FAISS)** | `faiss:BAAI/bge-small-en-v1.5` | `none` | `0.2333` | `0.6852` | `0.8333` | `0.6083` | `0.5667` | `1.0000` | `6/6` | `52.06` |
+| **Hybrid (Weighted)** | `unavailable` | `none` | `0.2333` | `0.7037` | `0.8333` | `0.6667` | `0.6145` | `1.0000` | `6/6` | `22.38` |
+| **RRF (Sparse+Dense)** | `faiss:BAAI/bge-small-en-v1.5` | `none` | `0.2667` | `0.7407` | `0.8889` | `0.6870` | `0.6433` | `1.0000` | `6/6` | `47.17` |
+| **RRF + MMR** | `faiss:BAAI/bge-small-en-v1.5` | `none` | `0.2444` | `0.7037` | `0.8889` | `0.6685` | `0.6094` | `1.0000` | `6/6` | `46.84` |
+| **RRF + Neural Rerank** | `faiss:BAAI/bge-small-en-v1.5` | **`neural-cross-encoder:cross-encoder/ms-marco-MiniLM-L-6-v2`** | **`0.2889`** | **`0.8241`** | **`0.9444`** | **`0.7426`** | **`0.7155`** | `1.0000` | `6/6` | `1433.20` |
 
-### Measured Retrieval Evaluation (24-Item Golden Set, K=5)
+### Local Commands
 
-Deterministic retrieval metrics evaluated on `backend/evaluations/rag_golden_set.jsonl`
-(18 answerable AAPL items + 6 unanswerable/cross-company/prompt-injection items).
-Generation metrics (`faithfulness`, `answer_relevance`) are tracked separately
-and reported honestly as **`not_measured`** because the live `Qwen/Qwen3-8B` probe
-returned `HTTP 429 (TPM limit reached)`.
+```powershell
+# Install CPU-only dense/reranker packages (excluded from Vercel runtime)
+uv sync --frozen --group dense
 
-| Strategy | Retrieval Eval | Citation Eval | Precision@5 | Recall@5 | Hit Rate@5 | MRR@5 | nDCG@5 | Citation Prec. | Abstention Acc. | Avg Total ms |
-| --- | :---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **BM25** | `18/18` | `18/18` | `0.2333` | `0.7037` | `0.8333` | `0.6806` | `0.6148` | `1.0000` | `1.0000` (`6/6`) | `19.99` |
-| **TF-IDF** | `18/18` | `16/18` | `0.2000` | `0.6018` | `0.7778` | `0.6500` | `0.5566` | `1.0000` | `1.0000` (`6/6`) | `20.33` |
-| **RRF** | `18/18` | `18/18` | `0.2333` | `0.7037` | `0.8333` | `0.6574` | `0.6004` | `1.0000` | `1.0000` (`6/6`) | `19.33` |
-| **RRF + Rerank** | `18/18` | `18/18` | `0.2333` | `0.6944` | **`0.8889`** | `0.6481` | `0.5946` | `1.0000` | `1.0000` (`6/6`) | `19.90` |
+# Build & persist local FAISS index (data/faiss_index/)
+uv run python backend/scripts/build_dense_index.py
+
+# Benchmark all 7 retrieval strategies
+uv run python backend/scripts/evaluate_rag.py --strategy all
+```
+
+### Vercel vs. Local Runtime
+
+- **Local (`uv sync --group dense`):** Full BM25 + TF-IDF + FAISS (`BAAI/bge-small-en-v1.5`) + RRF + CrossEncoder (`ms-marco-MiniLM-L-6-v2`) at **₹0** recurring cost.
+- **Vercel serverless (slim `backend/requirements.txt`):** Runs zero-cost BM25 + TF-IDF + RRF + MMR + explicitly labeled `lexical-overlap-reranker` (no torch/CUDA/FAISS bloat inside the serverless bundle).
 
 ### Limitations & Honesty Notes
 
-- **Dense FAISS retrieval:** Reported as `not_run_no_local_faiss_index` in default slim installs.
-- **Generation evaluation:** Separated from retrieval metrics and reported as `not_measured` until un-throttled SiliconFlow quota is available.
-- **Citation ID verification:** Guarantees traceability to retrieved chunk IDs, not independent semantic entailment of LLM claims.
+- **Generation metrics:** `faithfulness` and `answer_relevance` are honestly reported as **`null` (`disabled_zero_cost_compliance`)** because hosted LLM generation is disabled by default.
+- **SiliconFlow verification:** `BAAI/bge-m3` and `BAAI/bge-reranker-v2-m3` do not exist on `api.siliconflow.com/v1` (`HTTP 400`), and `Qwen/Qwen3-8B` is rate-limited (`HTTP 429`) and not verified permanently free.
+- **Citation ID verification:** Guarantees traceability to retrieved chunk IDs, not independent semantic entailment of an interpretation.
 - **Single bundled filing:** Only Apple (`AAPL`) FY2026 Form 10-K (50 chunks) is bundled; `MSFT`/`NVDA` queries intentionally return `no_documents`.
 
 ## Disclaimer
