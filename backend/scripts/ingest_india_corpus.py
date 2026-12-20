@@ -1,8 +1,10 @@
-"""CLI to ingest India-first official filings from source_manifest.json and build FAISS index."""
+"""CLI to ingest India-first official filings with full-document extraction and FAISS indexing."""
 
 import argparse
 import json
 import sys
+import time
+import tracemalloc
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,14 +28,19 @@ def main() -> None:
     parser.add_argument("--manifest", type=Path, default=MANIFEST_PATH)
     parser.add_argument("--filings-dir", type=Path, default=ROOT / "data" / "india_filings")
     parser.add_argument("--faiss-dir", type=Path, default=ROOT / "data" / "india_faiss_index")
-    parser.add_argument("--max-pages", type=int, default=60)
-    parser.add_argument("--max-chunks-per-doc", type=int, default=30)
+    parser.add_argument("--max-pages", type=int, default=0, help="0 = extract ALL pages.")
+    parser.add_argument(
+        "--max-chunks-per-doc", type=int, default=0, help="0 = keep ALL extracted chunks."
+    )
     parser.add_argument("--build-faiss", action="store_true")
     parser.add_argument("--force", action="store_true")
-    parser.add_argument("--ticker", default=None, help="Optional single ticker filter.")
-    parser.add_argument("--local-pdf", type=Path, default=None, help="Manual local PDF override.")
-    parser.add_argument("--document-id", default=None, help="Target document_id for --local-pdf.")
+    parser.add_argument("--ticker", default=None)
+    parser.add_argument("--local-pdf", type=Path, default=None)
+    parser.add_argument("--document-id", default=None)
     args = parser.parse_args()
+
+    started = time.perf_counter()
+    tracemalloc.start()
 
     save_default_companies()
     raw_docs = json.loads(args.manifest.read_text(encoding="utf-8"))
@@ -65,7 +72,6 @@ def main() -> None:
             continue
 
         local_file = args.local_pdf if (args.document_id == entry.document_id) else None
-        # Also resolve existing downloaded local file under filings_dir
         if (
             local_file is None
             and entry.original_file_path
@@ -83,7 +89,6 @@ def main() -> None:
             max_chunks_per_doc=args.max_chunks_per_doc,
             force_reprocess=args.force,
         )
-        # Keep existing chunks if skipped due to unchanged SHA-256
         if new_chunks:
             chunks_by_doc[updated.document_id] = new_chunks
             if updated.extraction_status == "extracted":
@@ -102,8 +107,10 @@ def main() -> None:
         company = get_company(updated.ticker)
         print(
             f"[{updated.extraction_status}] {updated.document_id} "
-            f"({company.nse_symbol if company else updated.ticker}) -> "
-            f"{len(chunks_by_doc.get(updated.document_id, []))} chunks"
+            f"({company.nse_symbol if company else updated.ticker}) | "
+            f"pages {updated.extracted_page_count}/{updated.page_count or 0} | "
+            f"empty={len(updated.empty_pages)} failed={len(updated.failed_pages)} | "
+            f"chunks={len(chunks_by_doc.get(updated.document_id, []))}"
             + (f" | {updated.failure_reason}" if updated.failure_reason else "")
         )
 
@@ -115,16 +122,53 @@ def main() -> None:
     idx.chunks = all_chunks
     idx.chunk_by_id = {c.chunk_id: c for c in all_chunks}
 
+    t_faiss = time.perf_counter()
     manifest = idx.save(build_faiss=args.build_faiss)
-    print(
-        json.dumps(
+    faiss_seconds = round(time.perf_counter() - t_faiss, 2)
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    by_company: dict[str, dict] = {}
+    for d in idx.documents:
+        c = by_company.setdefault(
+            d.ticker,
             {
-                "stats": stats,
-                "index_manifest": manifest.model_dump(),
+                "registered": 0,
+                "extracted": 0,
+                "inaccessible": 0,
+                "pending_manual_url": 0,
+                "total_pages": 0,
+                "extracted_pages": 0,
+                "chunks": 0,
             },
-            indent=2,
         )
-    )
+        c["registered"] += 1
+        if d.extraction_status in {"extracted", "partial_ocr_required"}:
+            c["extracted"] += 1
+        elif d.extraction_status == "inaccessible":
+            c["inaccessible"] += 1
+        elif d.extraction_status == "pending_manual_url":
+            c["pending_manual_url"] += 1
+        c["total_pages"] += d.page_count or 0
+        c["extracted_pages"] += d.extracted_page_count
+        c["chunks"] += len(chunks_by_doc.get(d.document_id, []))
+
+    summary = {
+        "stats": stats,
+        "total_elapsed_seconds": round(time.perf_counter() - started, 2),
+        "faiss_index_seconds": faiss_seconds,
+        "python_peak_memory_mb": round(peak_bytes / (1024 * 1024), 2),
+        "total_pages_across_downloaded": sum(d.page_count or 0 for d in idx.documents),
+        "total_extracted_pages": sum(d.extracted_page_count for d in idx.documents),
+        "total_empty_ocr_pages": sum(len(d.ocr_required_pages) for d in idx.documents),
+        "total_failed_pages": sum(len(d.failed_pages) for d in idx.documents),
+        "by_company": by_company,
+        "index_manifest": manifest.model_dump(),
+    }
+    report_path = ROOT / "backend" / "evaluations" / "reports" / "india_ingestion_summary.json"
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    print(json.dumps(summary, indent=2))
 
 
 if __name__ == "__main__":

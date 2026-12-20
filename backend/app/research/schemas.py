@@ -80,11 +80,13 @@ class DocumentManifestEntry(BaseModel):
     original_file_path: str | None = None
     file_format: Literal["pdf", "html", "htm", "unknown"] = "unknown"
     page_count: int | None = None
+    extracted_page_count: int = 0
     extraction_status: ExtractionStatus = "pending"
     extraction_method: str | None = None
     document_version: str = "1.0"
     empty_pages: list[int] = Field(default_factory=list)
     ocr_required_pages: list[int] = Field(default_factory=list)
+    failed_pages: list[int] = Field(default_factory=list)
     failure_reason: str | None = None
 
 

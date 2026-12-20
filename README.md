@@ -359,16 +359,15 @@ In addition to the quantitative research dashboard and the Apple FY2026 10-K Q&A
 subsystem, `backend/app/research/` introduces a **₹0 recurring-cost** India-first
 filing research foundation around five NSE/BSE pilot issuers:
 
-| NSE Symbol | Legal Issuer | BSE / ISIN | Corporate Action Lineage | Annual Reports Status |
+| NSE Symbol | Legal Issuer | BSE / ISIN | Corporate Action Lineage | Corpus Status (Full Extraction) |
 | --- | --- | --- | --- | --- |
-| `RELIANCE` | Reliance Industries Limited | `500325` / `INE002A01018` | Jio Financial demerger (2023-07-20) | **2/2 Extracted** (FY2025-26, FY2024-25 → 56 chunks) |
-| `TATAMOTORS` | Tata Motors Ltd / TMPVL | `500570` / `INE155A01022` | CV/PV demerger effective **2025-10-01** | **2/2 Extracted** (81st post-demerger & 80th pre-demerger → 56 chunks) |
-| `HDFCBANK` | HDFC Bank Limited | `500180` / `INE040A01034` | HDFC Ltd amalgamation (2023-07-01) | 0/2 (`HTTP 403` — recorded honestly; manual PDF option) |
-| `TCS` | Tata Consultancy Services Limited | `532540` / `INE467B01029` | — | 0/2 (`HTTP 403` — recorded honestly; manual PDF option) |
-| `INFY` | Infosys Limited | `500209` / `INE009A01021` | — | 0/2 (`HTTP 403` — recorded honestly; manual PDF option) |
+| `RELIANCE` | Reliance Industries Limited | `500325` / `INE002A01018` | Jio Financial demerger (2023-07-20) | **6/6 Extracted** — 2 ARs + 4 QRs (`447/447` pages, `1,861` chunks) |
+| `TATAMOTORS` | Tata Motors Ltd / TMPVL / CV | `500570` / `INE155A01022` | CV/PV demerger effective **2025-10-01** | **6/6 Extracted** — 2 ARs + 4 QRs (`1,189/1,191` pages, `2` empty/OCR, `2,903` chunks) |
+| `HDFCBANK` | HDFC Bank Limited | `500180` / `INE040A01034` | HDFC Ltd amalgamation (2023-07-01) | **0/6** — 2 ARs `HTTP 403` inaccessible; 4 QRs `pending_manual_url` |
+| `TCS` | Tata Consultancy Services Limited | `532540` / `INE467B01029` | — | **0/6** — 2 ARs `HTTP 403` inaccessible; 4 QRs `pending_manual_url` |
+| `INFY` | Infosys Limited | `500209` / `INE009A01021` | — | **0/6** — 2 ARs `HTTP 403` inaccessible; 4 QRs `pending_manual_url` |
 
-20 quarterly financial-results slots are registered in
-`backend/app/research/data/source_manifest.json` as `pending_manual_url`.
+**Totals (`backend/evaluations/reports/india_ingestion_summary.json`):** `30` registered slots → **`12` extracted** (`1,636/1,638` pages, `2` empty/OCR pages flagged, `0` failed pages, **`4,764` chunks**, **`4,764` FAISS 384-dim vectors** in `6.98 MB`, peak Python traced memory **`258.22 MB`**), **`6` HTTP 403 inaccessible**, **`12` quarterly slots `pending_manual_url`**.
 Website access controls (`HTTP 403`) are respected — anti-bot protections are never bypassed.
 
 ### Phase 1 API Endpoints (`/api/research/*`)
@@ -385,23 +384,24 @@ Website access controls (`HTTP 403`) are respected — anti-bot protections are 
 # Install CPU-only dense + PDF dependencies (never bundled into Vercel)
 uv sync --frozen --group dense --group pdf
 
-# Ingest accessible official annual reports and build local FAISS index
-uv run python backend/scripts/ingest_india_corpus.py --max-pages 45 --max-chunks-per-doc 28 --build-faiss
+# Full-document ingestion (0 = no page or chunk truncation) and FAISS index build
+uv run python backend/scripts/ingest_india_corpus.py --max-pages 0 --max-chunks-per-doc 0 --build-faiss
 
 # Manually ingest a downloaded official PDF for a blocked issuer (e.g., TCS)
 uv run python backend/scripts/ingest_india_corpus.py --document-id TCS-AR-FY2025-26 --local-pdf path\to\tcs-ar-2025-26.pdf --build-faiss
 
-# Evaluate the 32-case draft India golden set
+# Evaluate the 36-case draft India golden set
 uv run python backend/scripts/evaluate_india_research.py
 ```
 
 ### Phase 1 Evaluation Status (`backend/evaluations/reports/india_phase1_eval_report.json`)
 
-- **32 draft evaluation cases** (`0/32` human-verified → `Precision@K`, `Recall@K`, `Hit Rate@K`, `MRR@K`, `nDCG@K` honestly reported as **`null`** until human review).
-- **Cross-company leakage:** `0/32`
-- **Cross-period leakage:** `0/32`
-- **Citation traceability:** `100%` of returned items traced to actual indexed chunks & documents
-- **Corpus:** `4` extracted official PDFs (`112` chunks), `6` HTTP 403 `inaccessible`, `20` quarterly slots `pending_manual_url`, persisted local FAISS (`BAAI/bge-small-en-v1.5`, `384`-dim) + local neural CrossEncoder (`cross-encoder/ms-marco-MiniLM-L-6-v2`).
+- **36 draft evaluation cases** (`0/36` human-verified → `Precision@K`, `Recall@K`, `Hit Rate@K`, `MRR@K`, `nDCG@K` honestly reported as **`null`** until human review).
+- **Cross-company leakage:** `0/36`
+- **Cross-period leakage:** `0/36`
+- **Citation traceability:** `90/90` (100% traced to real indexed chunks & documents)
+- **Corpus:** `12` extracted official PDFs (`4,764` chunks), `6` HTTP 403 `inaccessible`, `12` quarterly slots `pending_manual_url`, persisted local FAISS (`BAAI/bge-small-en-v1.5`, `384`-dim) + local neural CrossEncoder (`cross-encoder/ms-marco-MiniLM-L-6-v2`).
+- **Known gap:** `HDFCBANK`, `TCS`, and `INFY` require manual browser download and `--local-pdf` ingestion due to `HTTP 403` access controls. Phase 1 is **not yet complete** for those three issuers.
 
 ## Disclaimer
 

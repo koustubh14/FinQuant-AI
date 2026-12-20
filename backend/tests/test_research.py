@@ -66,8 +66,8 @@ def test_url_validation_sha256_and_html_table_extraction(tmp_path):
         "<tr><td>EBITDA (₹ in crores)</td><td>175,000</td><td>160,000</td></tr></table></body></html>",
         encoding="utf-8",
     )
-    pages, total, empty, ocr, method = extract_html_pages(html)
-    assert total == 1 and not empty and not ocr
+    pages, total, empty, ocr, failed, method = extract_html_pages(html)
+    assert total == 1 and not empty and not ocr and not failed
     assert method == "bs4-html-v1"
     assert pages[0].consolidated_or_standalone == "consolidated"
     assert pages[0].tables and "crores" in (pages[0].tables[0]["units"] or "").lower()
@@ -231,3 +231,29 @@ def test_multi_company_filtering_leakage_protection_and_api(tmp_path):
             assert status_resp.json()["hosted_llm_enabled"] is False
     finally:
         app.dependency_overrides.clear()
+
+
+def test_full_document_manifest_and_reporting_period_metadata():
+    d = _doc("RIL-Q2-FY27", "RELIANCE", "FY2026-27", "consolidated")
+    d.reporting_period_start = "2026-07-01"
+    d.reporting_period_end = "2026-09-30"
+    d.page_count = 18
+    d.extracted_page_count = 17
+    d.empty_pages = [18]
+    d.failed_pages = []
+    assert d.extracted_page_count == 17
+    assert d.empty_pages == [18]
+    assert d.failed_pages == []
+    chunks = chunk_extracted_pages(
+        d,
+        [
+            ExtractedPage(
+                page_number=1,
+                section="Financial Statements",
+                text="Consolidated revenue and operating profit for the quarter ended September 30, 2026.",
+                consolidated_or_standalone="consolidated",
+            )
+        ],
+        max_chunks_per_doc=0,
+    )
+    assert chunks and chunks[0].reporting_period == "2026-07-01..2026-09-30"

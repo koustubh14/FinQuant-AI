@@ -150,15 +150,31 @@ def extract_pdf_pages(
 
     reader = PdfReader(str(path))
     total_pages = len(reader.pages)
-    limit = min(total_pages, max_pages) if max_pages else total_pages
+    limit = min(total_pages, max_pages) if (max_pages and max_pages > 0) else total_pages
     pages: list[ExtractedPage] = []
     empty_pages: list[int] = []
     ocr_required_pages: list[int] = []
+    failed_pages: list[int] = []
     current_section = "Cover / Summary"
 
     for page_idx in range(limit):
         page_num = page_idx + 1
-        raw = reader.pages[page_idx].extract_text() or ""
+        try:
+            raw = reader.pages[page_idx].extract_text() or ""
+        except Exception:
+            failed_pages.append(page_num)
+            pages.append(
+                ExtractedPage(
+                    page_number=page_num,
+                    text="",
+                    section=current_section,
+                    tables=[],
+                    has_text=False,
+                    ocr_required=False,
+                    consolidated_or_standalone=default_basis,
+                )
+            )
+            continue
         cleaned_lines = [WHITESPACE_RE.sub(" ", ln).strip() for ln in raw.splitlines()]
         text = "\n".join(ln for ln in cleaned_lines if ln).strip()
 
@@ -193,7 +209,7 @@ def extract_pdf_pages(
             )
         )
 
-    return pages, total_pages, empty_pages, ocr_required_pages, "pypdf-text-tables-v1"
+    return pages, total_pages, empty_pages, ocr_required_pages, failed_pages, "pypdf-text-tables-v1"
 
 
 def _html_table_text(table: Tag) -> str:
@@ -213,7 +229,7 @@ def extract_html_pages(
     path: Path,
     *,
     default_basis: ReportingBasis = "unknown",
-) -> tuple[list[ExtractedPage], int, list[int], list[int], str]:
+) -> tuple[list[ExtractedPage], int, list[int], list[int], list[int], str]:
     """Extract structured sections and tables from HTML investor disclosures."""
     soup = BeautifulSoup(path.read_bytes(), "html.parser")
     for tag in soup.find_all(["script", "style", "noscript", "nav", "footer"]):
@@ -246,6 +262,7 @@ def extract_html_pages(
             1,
             [1],
             [],
+            [],
             "bs4-html-v1",
         )
     paragraphs.append(text)
@@ -264,6 +281,7 @@ def extract_html_pages(
         1,
         [],
         [],
+        [],
         "bs4-html-v1",
     )
 
@@ -273,7 +291,7 @@ def extract_document(
     *,
     max_pages: int | None = None,
     default_basis: ReportingBasis = "unknown",
-) -> tuple[list[ExtractedPage], int, list[int], list[int], str]:
+) -> tuple[list[ExtractedPage], int, list[int], list[int], list[int], str]:
     suffix = path.suffix.lower()
     if suffix == ".pdf":
         return extract_pdf_pages(path, max_pages=max_pages, default_basis=default_basis)

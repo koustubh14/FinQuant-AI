@@ -114,8 +114,8 @@ def ingest_manifest_entry(
     *,
     filings_dir: Path,
     local_override_path: Path | None = None,
-    max_pages: int = 80,
-    max_chunks_per_doc: int = 40,
+    max_pages: int = 0,
+    max_chunks_per_doc: int = 0,
     force_reprocess: bool = False,
 ) -> tuple[DocumentManifestEntry, list[ResearchChunk]]:
     """Download (if needed), validate SHA-256, extract pages/tables, and chunk a filing."""
@@ -178,14 +178,16 @@ def ingest_manifest_entry(
     updated.downloaded_at = datetime.now(timezone.utc).isoformat()
 
     try:
-        pages, total_pages, empty_pages, ocr_pages, method = extract_document(
+        pages, total_pages, empty_pages, ocr_pages, failed_pages, method = extract_document(
             source_path,
-            max_pages=max_pages,
+            max_pages=max_pages if max_pages > 0 else None,
             default_basis=updated.standalone_or_consolidated,
         )
         updated.page_count = total_pages
+        updated.extracted_page_count = sum(1 for p in pages if p.has_text)
         updated.empty_pages = empty_pages
         updated.ocr_required_pages = ocr_pages
+        updated.failed_pages = failed_pages
         updated.extraction_method = method
 
         chunks = chunk_extracted_pages(
@@ -202,10 +204,14 @@ def ingest_manifest_entry(
             )
             return updated, []
 
-        updated.extraction_status = "partial_ocr_required" if ocr_pages else "extracted"
-        updated.failure_reason = (
-            f"{len(ocr_pages)} page(s) empty/scanned (OCR required)." if ocr_pages else None
-        )
+        has_gaps = bool(ocr_pages or failed_pages)
+        updated.extraction_status = "partial_ocr_required" if has_gaps else "extracted"
+        notes: list[str] = []
+        if ocr_pages:
+            notes.append(f"{len(ocr_pages)} page(s) empty/scanned (OCR required)")
+        if failed_pages:
+            notes.append(f"{len(failed_pages)} page(s) failed extraction")
+        updated.failure_reason = "; ".join(notes) + "." if notes else None
         return updated, chunks
     except Exception as exc:
         updated.extraction_status = "failed_extraction"
