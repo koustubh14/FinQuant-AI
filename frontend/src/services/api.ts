@@ -1,6 +1,9 @@
 import type {
   Analysis,
   ClaimVerifyResponse,
+  FactReviewAction,
+  FactReviewQueueItem,
+  FactReviewRecord,
   FinancialCoverageResponse,
   FinancialFact,
   FinancialMetricsResponse,
@@ -98,6 +101,32 @@ export const verifyFinancialClaim = (payload: {
   basis?: 'consolidated' | 'standalone'
 }) =>
   requestJson<ClaimVerifyResponse>('/api/claims/verify', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload),
+  })
+
+export const getFactReviewQueue = (ticker?: string) =>
+  requestJson<{
+    total: number
+    returned: number
+    human_verified_count: number
+    flagged_count: number
+    items: FactReviewQueueItem[]
+  }>(`/api/financial/review/queue${ticker ? `?ticker=${encodeURIComponent(ticker)}&limit=100` : '?limit=100'}`)
+
+export const submitFactReview = (
+  factId: string,
+  payload: {
+    action: FactReviewAction
+    reviewer_id: string
+    reason: string
+    corrected_raw_value?: string
+    corrected_metric?: string
+    source_page_checked?: number
+  },
+) =>
+  requestJson<FactReviewRecord>(`/api/financial/facts/${encodeURIComponent(factId)}/review`, {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify(payload),

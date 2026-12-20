@@ -337,3 +337,124 @@ def test_phase2_api_endpoints_and_phase1_regression():
     assert client.get("/api/health").status_code == 200
     assert client.get("/api/rag/status").status_code == 200
     assert client.get("/api/research/status").status_code == 200
+
+
+def test_phase2_1_human_review_immutability_banking_safety_and_cross_standard(tmp_path: Path):
+    from app.financial.schemas import FactReviewRequest
+
+    # 1. Strict cross-standard comparability refusal (IndAS vs US GAAP vs IFRS)
+    indas = _make_fact(fact_id="STD-1", accounting_standard="IndAS")
+    us_gaap = _make_fact(fact_id="STD-2", accounting_standard="SEC_20F_US_GAAP")
+    ifrs = _make_fact(fact_id="STD-3", accounting_standard="IFRS")
+    assert not check_comparability(indas, us_gaap).comparable
+    assert not check_comparability(indas, ifrs).comparable
+    assert not check_comparability(us_gaap, ifrs).comparable
+    assert check_comparability(indas, us_gaap, allow_cross_standard_conversion=True).comparable
+
+    # 2. Immutable human fact review workflow — original raw_value NEVER overwritten
+    db_path = tmp_path / "review.sqlite3"
+    store = FinancialFactStore(sqlite_path=db_path, snapshot_path=tmp_path / "snap.json")
+    f = _make_fact(fact_id="REV-F1", raw_value="10,75,675", normalized_value=Decimal("1075675"))
+    store.upsert_facts([f])
+
+    rec_confirm = store.record_human_review(
+        "REV-F1",
+        FactReviewRequest(
+            action="confirm",
+            reviewer_id="qa-reviewer",
+            reason="Verified against AR p.101",
+            source_page_checked=101,
+        ),
+    )
+    assert rec_confirm is not None
+    assert rec_confirm.resulting_status == "human_confirmed"
+    after_confirm = store.get_fact("REV-F1")
+    assert after_confirm is not None and after_confirm.human_verified is True
+
+    # Correct value — original raw_value MUST remain "10,75,675"
+    rec_corr = store.record_human_review(
+        "REV-F1",
+        FactReviewRequest(
+            action="correct_value",
+            reviewer_id="qa-reviewer",
+            reason="Typo check test",
+            corrected_raw_value="10,75,676",
+        ),
+    )
+    assert rec_corr is not None
+    after_corr = store.get_fact("REV-F1")
+    assert after_corr is not None
+    assert after_corr.raw_value == "10,75,675"
+    assert after_corr.human_corrected_value == "10,75,676"
+    assert len(store.list_reviews("REV-F1")) == 2
+
+    # Flag ambiguous unit & incorrect period
+    store.record_human_review(
+        "REV-F1",
+        FactReviewRequest(
+            action="flag_ambiguous_unit",
+            reviewer_id="qa-reviewer",
+            reason="Check lakh vs crore header",
+        ),
+    )
+    after_flag = store.get_fact("REV-F1")
+    assert after_flag is not None
+    assert after_flag.review_status == "flagged_ambiguous_unit"
+    assert after_flag.human_verified is False
+
+    # 3. Banking vs industrial NOT_APPLICABLE formula guards + Coverage quality score withholding
+    client = TestClient(app)
+    r_na_bank = client.post(
+        "/api/financial/calculate",
+        json={"ticker": "HDFCBANK", "formula_id": "debt_to_equity", "financial_year": "FY2025-26"},
+    )
+    assert r_na_bank.status_code == 200
+    assert r_na_bank.json()["status"] == "NOT_APPLICABLE"
+
+    r_na_ind = client.post(
+        "/api/financial/calculate",
+        json={
+            "ticker": "RELIANCE",
+            "formula_id": "credit_to_deposit_ratio",
+            "financial_year": "FY2025-26",
+        },
+    )
+    assert r_na_ind.status_code == 200
+    assert r_na_ind.json()["status"] == "NOT_APPLICABLE"
+
+    # HDFCBANK credit-to-deposit ratio works deterministically
+    r_cd = client.post(
+        "/api/financial/calculate",
+        json={
+            "ticker": "HDFCBANK",
+            "formula_id": "credit_to_deposit_ratio",
+            "financial_year": "FY2025-26",
+        },
+    )
+    assert r_cd.status_code == 200
+    assert r_cd.json()["value"] == "99.97"
+
+    # Coverage dashboard withholds overall_quality_score when missing metrics or unverified
+    r_cov_hdfc = client.get("/api/financial/coverage/HDFCBANK")
+    assert r_cov_hdfc.status_code == 200
+    cov = r_cov_hdfc.json()
+    assert cov["overall_quality_score"] is None
+    assert "net_npa" in cov["missing_metrics"]
+    assert "casa_ratio" in cov["missing_metrics"]
+    assert "debt_to_equity" in cov["not_applicable_formulas"]
+    assert "credit_to_deposit_ratio" in cov["supported_formulas"]
+
+    # Review queue endpoint returns exact supporting passage
+    r_q = client.get("/api/financial/review/queue?ticker=RELIANCE&limit=5")
+    assert r_q.status_code == 200
+    assert len(r_q.json()["items"]) == 5
+    assert r_q.json()["items"][0]["accounting_origin"] == "domestic_indian_statutory"
+
+    # Phase 2.1 INFY Balance Sheet & Cash Flow checks
+    r_infy_met = client.get(
+        "/api/financial/metrics/INFY?financial_year=FY2025-26&comparison_year=FY2024-25"
+    )
+    assert r_infy_met.status_code == 200
+    infy_ids = {m["formula_id"]: m["value"] for m in r_infy_met.json()["metrics"]}
+    assert infy_ids["free_cash_flow"] == "3733"
+    assert infy_ids["current_ratio"] == "1.98"

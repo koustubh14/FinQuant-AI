@@ -7,18 +7,27 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.financial.claims import verify_claim
 from app.financial.formulas import (
+    BANKING_ONLY_FORMULAS,
     FORMULA_REGISTRY,
+    INDUSTRIAL_ONLY_FORMULAS,
+    check_formula_applicability,
     compute_free_cash_flow,
     compute_growth_rate,
     compute_ratio,
     synthesize_total_borrowings,
 )
-from app.financial.normalizer import check_comparability, to_base_currency
+from app.financial.normalizer import (
+    accounting_standard_origin,
+    check_comparability,
+    to_base_currency,
+)
 from app.financial.schemas import (
     ClaimVerifyRequest,
     ClaimVerifyResponse,
     ComputedMetric,
     CoverageResponse,
+    FactReviewRecord,
+    FactReviewRequest,
     FinancialCalculateRequest,
     FinancialCompareRequest,
     FinancialCompareResponse,
@@ -28,7 +37,7 @@ from app.financial.schemas import (
     StatementType,
 )
 from app.financial.store import DEFAULT_SNAPSHOT_PATH, DEFAULT_SQLITE_PATH, FinancialFactStore
-from app.financial.taxonomy import get_metric_definition, is_banking_company
+from app.financial.taxonomy import METRIC_DEFINITIONS, get_metric_definition, is_banking_company
 from app.research.api import research_index
 from app.research.registry import get_company
 
@@ -227,9 +236,11 @@ def get_computed_metrics(
         try_growth("nii_growth", "net_interest_income")
         try_growth("deposits_growth", "deposits")
         try_growth("advances_growth", "advances")
+        try_ratio("credit_to_deposit_ratio", "advances", "deposits", True)
         warnings.append(
-            "Industrial leverage/liquidity ratios (Debt-to-Equity, Current Ratio) are intentionally "
-            "omitted for banking issuers because customer deposits and statutory capital govern bank balance sheets."
+            "Industrial leverage/liquidity ratios (Debt-to-Equity, Current Ratio, Free Cash Flow) are "
+            "classified NOT_APPLICABLE for banking issuers because customer deposits and statutory capital "
+            "govern bank balance sheets."
         )
     else:
         try_growth("debt_growth", "total_borrowings")
@@ -328,6 +339,18 @@ def calculate_formula(
             detail=f"Unsupported formula_id '{req.formula_id}'. Available: {sorted(FORMULA_REGISTRY)}",
         )
     fid = req.formula_id
+    co = get_company(req.ticker)
+    is_bank = is_banking_company(req.ticker, co.sector if co else None)
+    applicable, na_msg = check_formula_applicability(fid, is_bank=is_bank)
+    if not applicable:
+        return {
+            "status": "NOT_APPLICABLE",
+            "formula_id": fid,
+            "ticker": req.ticker,
+            "is_banking_issuer": is_bank,
+            "value": None,
+            "reason": na_msg,
+        }
     growth_map = {
         "revenue_growth": "revenue_from_operations",
         "pat_growth": "profit_after_tax",
@@ -342,6 +365,7 @@ def calculate_formula(
         "debt_to_equity": ("total_borrowings", "total_equity", False),
         "current_ratio": ("current_assets", "current_liabilities", False),
         "ebitda_margin": ("ebitda", "revenue_from_operations", True),
+        "credit_to_deposit_ratio": ("advances", "deposits", True),
     }
 
     if fid in growth_map:
@@ -391,6 +415,85 @@ def verify_financial_claim(
     store: FinancialFactStore = Depends(get_fact_store),
 ):
     return verify_claim(req, store)
+
+
+# --- Phase 2.1: Human Fact Review & Immutable Audit Trail ---
+
+
+@router.get("/financial/review/queue")
+def get_review_queue(
+    ticker: str | None = None,
+    status: str | None = None,
+    limit: int = Query(default=100, ge=1, le=500),
+    store: FinancialFactStore = Depends(get_fact_store),
+):
+    """Return facts paired with exact source chunk excerpt for human verification."""
+    facts = store.query(ticker=ticker.upper() if ticker else None, include_quarters=True)
+    if status:
+        facts = [f for f in facts if f.review_status == status]
+    idx = research_index()
+    items = []
+    for f in facts[:limit]:
+        chunk = idx.chunk_by_id.get(f.source_chunk_id) if f.source_chunk_id else None
+        items.append(
+            {
+                **f.model_dump(mode="json"),
+                "accounting_origin": accounting_standard_origin(f.accounting_standard),
+                "supporting_passage": (chunk.text[:700] if chunk else f.notes),
+                "table_or_section": f.table_title or f.source_section,
+            }
+        )
+    return {
+        "total": len(facts),
+        "returned": len(items),
+        "human_verified_count": sum(1 for f in facts if f.human_verified),
+        "flagged_count": sum(
+            1
+            for f in facts
+            if f.review_status
+            in {"human_rejected", "flagged_ambiguous_unit", "flagged_incorrect_period"}
+        ),
+        "items": items,
+    }
+
+
+@router.post("/financial/facts/{fact_id}/review", response_model=FactReviewRecord)
+def submit_fact_review(
+    fact_id: str,
+    req: FactReviewRequest,
+    store: FinancialFactStore = Depends(get_fact_store),
+):
+    """Record an immutable human review decision WITHOUT overwriting raw extracted data."""
+    if req.action == "correct_value" and not req.corrected_raw_value:
+        raise HTTPException(status_code=400, detail="correct_value requires corrected_raw_value.")
+    if req.action == "correct_metric" and not req.corrected_metric:
+        raise HTTPException(status_code=400, detail="correct_metric requires corrected_metric.")
+    record = store.record_human_review(fact_id, req)
+    if record is None:
+        raise HTTPException(status_code=404, detail=f"Fact ID not found: {fact_id}")
+    return record
+
+
+@router.get("/financial/facts/{fact_id}/reviews")
+def get_fact_reviews(
+    fact_id: str,
+    store: FinancialFactStore = Depends(get_fact_store),
+):
+    return {
+        "fact_id": fact_id,
+        "reviews": [r.model_dump(mode="json") for r in store.list_reviews(fact_id)],
+    }
+
+
+@router.get("/financial/audit")
+def get_audit_log(
+    ticker: str | None = None,
+    store: FinancialFactStore = Depends(get_fact_store),
+):
+    return {
+        "history": store.audit_history(ticker.upper() if ticker else None),
+        "human_reviews": [r.model_dump(mode="json") for r in store.list_reviews()],
+    }
 
 
 @router.get("/financial/coverage/{ticker}", response_model=CoverageResponse)
@@ -452,12 +555,77 @@ def get_coverage(
     else:
         level = "limited"
 
+    is_bank = is_banking_company(t_up, co.sector)
+    expected_metrics = [
+        k
+        for k, d in METRIC_DEFINITIONS.items()
+        if (d.banking_only if is_bank else not d.banking_only)
+        or (is_bank and d.statement_type in {"income_statement", "balance_sheet"})
+    ]
+    missing_metrics = sorted(m for m in expected_metrics if m not in metrics)
+
+    applicable_formulas = sorted(
+        fid for fid in FORMULA_REGISTRY if check_formula_applicability(fid, is_bank=is_bank)[0]
+    )
+    not_applicable_formulas = sorted(
+        fid for fid in (INDUSTRIAL_ONLY_FORMULAS if is_bank else BANKING_ONLY_FORMULAS)
+    )
+    req_map = {
+        "revenue_growth": {"revenue_from_operations"},
+        "pat_growth": {"profit_after_tax"},
+        "operating_margin": {"ebit", "revenue_from_operations"},
+        "net_profit_margin": {"profit_after_tax", "revenue_from_operations"},
+        "debt_to_equity": {"total_equity"},
+        "current_ratio": {"current_assets", "current_liabilities"},
+        "free_cash_flow": {"operating_cash_flow", "capital_expenditure"},
+        "nii_growth": {"net_interest_income"},
+        "deposits_growth": {"deposits"},
+        "advances_growth": {"advances"},
+        "credit_to_deposit_ratio": {"advances", "deposits"},
+        "debt_growth": {"long_term_borrowings", "short_term_borrowings"},
+        "ebitda_margin": {"ebitda", "revenue_from_operations"},
+    }
+    supported_formulas = sorted(
+        fid for fid in applicable_formulas if req_map.get(fid, set()).issubset(set(metrics))
+    )
+    unsupported_formulas = sorted(
+        fid for fid in applicable_formulas if fid not in supported_formulas
+    )
+
+    period_cov: dict[str, dict] = {}
+    for fy in fys:
+        pf = [f for f in facts if f.financial_year == fy]
+        period_cov[fy] = {
+            "facts_count": len(pf),
+            "bases": sorted({f.consolidated_or_standalone for f in pf}),
+            "statements": sorted({f.statement_type for f in pf}),
+            "human_verified": sum(1 for f in pf if f.human_verified),
+        }
+
+    human_verified_count = sum(1 for f in facts if f.human_verified)
+    flagged_count = sum(
+        1
+        for f in facts
+        if f.review_status
+        in {"human_rejected", "flagged_ambiguous_unit", "flagged_incorrect_period"}
+    )
+    quality_score = None
+    if len(facts) == 0:
+        q_reason = "No financial facts extracted."
+    elif missing_metrics:
+        q_reason = f"Withheld: {len(missing_metrics)} essential metric(s) missing for {t_up}."
+    elif human_verified_count < len(facts):
+        q_reason = f"Withheld: only {human_verified_count}/{len(facts)} facts are human-verified."
+    else:
+        quality_score = 1.0
+        q_reason = "All expected metrics extracted and human-verified."
+
     return CoverageResponse(
         ticker=t_up,
         company_id=co.company_id,
         legal_issuer=co.legal_issuer,
         sector=co.sector,
-        is_banking_issuer=is_banking_company(t_up, co.sector),
+        is_banking_issuer=is_bank,
         documents_registered=len(docs),
         documents_extracted=len(extracted_docs),
         documents_missing_or_failed=len(docs) - len(extracted_docs),
@@ -469,6 +637,15 @@ def get_coverage(
         accounting_standards=stds,
         audit_statuses=audit_counts,
         coverage_level=level,  # type: ignore[arg-type]
+        overall_quality_score=quality_score,
+        quality_score_reason=q_reason,
+        missing_metrics=missing_metrics,
+        supported_formulas=supported_formulas,
+        unsupported_formulas=unsupported_formulas,
+        not_applicable_formulas=not_applicable_formulas,
+        period_coverage=period_cov,
+        human_verified_facts=human_verified_count,
+        flagged_facts=flagged_count,
         source_notes=notes,
         missing_gaps=gaps,
         last_extracted_at=max((f.extracted_at for f in facts), default=None),

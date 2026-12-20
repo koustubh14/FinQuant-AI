@@ -111,16 +111,32 @@ def convert_unit(value: Decimal, from_unit: str, to_unit: str) -> Decimal:
     return (value * f_from) / f_to
 
 
+DOMESTIC_STANDARDS = frozenset({"IndAS", "RBI_Indian_GAAP"})
+SEC_20F_STANDARDS = frozenset({"SEC_20F_US_GAAP", "SEC_20F_IFRS"})
+
+
+def accounting_standard_origin(standard: str) -> str:
+    if standard in DOMESTIC_STANDARDS:
+        return "domestic_indian_statutory"
+    if standard in SEC_20F_STANDARDS:
+        return "sec_form_20f"
+    if standard in {"US_GAAP", "IFRS"}:
+        return "international_gaap_ifrs"
+    return "unknown"
+
+
 def check_comparability(
     current: FinancialFact,
     previous: FinancialFact,
     *,
     allow_corporate_action_lineage: bool = False,
+    allow_cross_standard_conversion: bool = False,
 ) -> ComparabilityCheck:
     """Validate whether two financial facts can be deterministically compared.
 
     Refuses silent merging across different entities, reporting bases, currencies,
-    instant/duration semantics, or incompatible period granularities.
+    accounting standards (e.g. IndAS vs US GAAP vs IFRS), domestic Indian filings vs
+    SEC Form 20-F, instant/duration semantics, or incompatible period granularities.
     """
     reasons: list[str] = []
     warnings: list[str] = []
@@ -196,21 +212,28 @@ def check_comparability(
     elif cur_q != prev_q and (cur_q in {"H1", "9M"} or prev_q in {"H1", "9M"}):
         reasons.append(f"YTD/cumulative period mismatch: {cur_q} vs {prev_q}.")
 
-    # 7. Accounting standard check (warning for SEC 20-F vs domestic IndAS)
+    # 7. Accounting standard & statutory-source origin check (strict: NO silent cross-standard mixing)
     if current.accounting_standard != previous.accounting_standard:
-        if {current.accounting_standard, previous.accounting_standard} & {
-            "SEC_20F_US_GAAP",
-            "SEC_20F_IFRS",
-        }:
+        if not allow_cross_standard_conversion:
             reasons.append(
-                f"Accounting standard mismatch: {current.accounting_standard} vs "
-                f"{previous.accounting_standard}."
+                f"Accounting standard mismatch: {current.accounting_standard} "
+                f"({accounting_standard_origin(current.accounting_standard)}) vs "
+                f"{previous.accounting_standard} "
+                f"({accounting_standard_origin(previous.accounting_standard)}). "
+                "Explicit cross-standard reconciliation/conversion rules are required."
             )
         else:
             warnings.append(
-                f"Accounting standard differs: {current.accounting_standard} vs "
+                f"Explicit cross-standard conversion enabled: {current.accounting_standard} vs "
                 f"{previous.accounting_standard}."
             )
+
+    # 7b. Restated value notice
+    if current.restatement_status == "restated" or previous.restatement_status == "restated":
+        warnings.append(
+            f"Restated disclosure detected ({current.financial_year}: {current.restatement_status}, "
+            f"{previous.financial_year}: {previous.restatement_status})."
+        )
 
     # 8. Unit scale difference (allowed because exact Decimal conversion handles it!)
     if current.unit != previous.unit and current.currency == previous.currency:

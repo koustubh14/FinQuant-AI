@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
+  getFactReviewQueue,
   getFinancialCoverage,
   getFinancialFacts,
   getFinancialMetrics,
   getFinancialStatement,
+  submitFactReview,
   verifyFinancialClaim,
 } from '../services/api'
 import type {
   ClaimVerifyResponse,
+  FactReviewAction,
+  FactReviewQueueItem,
   FinancialCoverageResponse,
   FinancialFact,
   FinancialMetricsResponse,
@@ -45,7 +49,7 @@ const VERDICT_LABEL: Record<string, { label: string; color: string }> = {
   INVALID_CLAIM: { label: 'INVALID CLAIM', color: '#80868b' },
 }
 
-type TabKey = 'statements' | 'metrics' | 'claims' | 'audit'
+type TabKey = 'statements' | 'metrics' | 'claims' | 'audit' | 'review' | 'coverage'
 
 export function FinancialIntelligenceWorkspace() {
   const [ticker, setTicker] = useState('RELIANCE')
@@ -67,6 +71,12 @@ export function FinancialIntelligenceWorkspace() {
   const [claimLoading, setClaimLoading] = useState(false)
   const [claimResult, setClaimResult] = useState<ClaimVerifyResponse | null>(null)
 
+  const [reviewQueue, setReviewQueue] = useState<FactReviewQueueItem[]>([])
+  const [reviewerId, setReviewerId] = useState('analyst-1')
+  const [reviewReason, setReviewReason] = useState('Checked against official filing table')
+  const [reviewCorrection, setReviewCorrection] = useState('')
+  const [reviewMessage, setReviewMessage] = useState('')
+
   useEffect(() => {
     let active = true
     setLoading(true)
@@ -78,13 +88,15 @@ export function FinancialIntelligenceWorkspace() {
       getFinancialStatement(ticker, effectiveStmt, basis, includeQuarters),
       getFinancialMetrics(ticker, fy, prevFy, basis),
       getFinancialFacts(ticker, basis),
+      getFactReviewQueue(ticker),
     ])
-      .then(([cov, stmt, met, fct]) => {
+      .then(([cov, stmt, met, fct, rev]) => {
         if (!active) return
         setCoverage(cov)
         setStatement(stmt)
         setMetrics(met)
         setFacts(fct.facts)
+        setReviewQueue(rev.items)
       })
       .catch((e) => {
         if (active) setError(e instanceof Error ? e.message : 'Unable to load financial intelligence data.')
@@ -116,6 +128,36 @@ export function FinancialIntelligenceWorkspace() {
       setError(err instanceof Error ? err.message : 'Claim verification failed.')
     } finally {
       setClaimLoading(false)
+    }
+  }
+
+  async function handleReview(fact: FactReviewQueueItem, action: FactReviewAction) {
+    setReviewMessage('')
+    try {
+      const payload: {
+        action: FactReviewAction
+        reviewer_id: string
+        reason: string
+        corrected_raw_value?: string
+        corrected_metric?: string
+        source_page_checked?: number
+      } = {
+        action,
+        reviewer_id: reviewerId.trim() || 'analyst-1',
+        reason: reviewReason.trim() || 'Manual review action',
+        ...(fact.source_page ? { source_page_checked: fact.source_page } : {}),
+      }
+      if (action === 'correct_value') payload.corrected_raw_value = reviewCorrection.trim()
+      if (action === 'correct_metric') payload.corrected_metric = reviewCorrection.trim()
+      const rec = await submitFactReview(fact.fact_id, payload)
+      setReviewMessage(
+        `Saved ${rec.review_id}: ${rec.action} on ${rec.fact_id} (original raw value '${rec.original_raw_value}' preserved).`,
+      )
+      const [rev, cov] = await Promise.all([getFactReviewQueue(ticker), getFinancialCoverage(ticker)])
+      setReviewQueue(rev.items)
+      setCoverage(cov)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to record review.')
     }
   }
 
@@ -218,6 +260,8 @@ export function FinancialIntelligenceWorkspace() {
             ['metrics', 'B. Metric Analysis'],
             ['claims', 'C. Claim Verification'],
             ['audit', 'D. Evidence & Audit Trail'],
+            ['review', 'E. Human Fact Review'],
+            ['coverage', 'F. Coverage Dashboard'],
           ] as [TabKey, string][]
         ).map(([key, label]) => (
           <button
@@ -488,6 +532,178 @@ export function FinancialIntelligenceWorkspace() {
               })}
             </tbody>
           </table>
+        </div>
+      ) : null}
+
+      {/* Tab E: Human Fact Review Queue */}
+      {tab === 'review' ? (
+        <div>
+          <p className="small muted">
+            Human reviews append to an <strong>immutable SQLite audit log</strong>. Original extracted values are{' '}
+            <strong>never overwritten</strong>.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
+            <input
+              type="text"
+              value={reviewerId}
+              onChange={(e) => setReviewerId(e.target.value)}
+              placeholder="Reviewer ID"
+              aria-label="Reviewer ID"
+            />
+            <input
+              type="text"
+              value={reviewReason}
+              onChange={(e) => setReviewReason(e.target.value)}
+              placeholder="Verification note / reason"
+              style={{ flex: 1, minWidth: 200 }}
+              aria-label="Review reason"
+            />
+            <input
+              type="text"
+              value={reviewCorrection}
+              onChange={(e) => setReviewCorrection(e.target.value)}
+              placeholder="Correction (for value/metric)"
+              aria-label="Correction input"
+            />
+          </div>
+          {reviewMessage ? (
+            <div className="small" style={{ color: '#137333', marginBottom: '0.6rem' }}>
+              {reviewMessage}
+            </div>
+          ) : null}
+          {reviewQueue.length === 0 ? (
+            <p className="muted">No extracted facts queued for {ticker}.</p>
+          ) : (
+            <div style={{ display: 'grid', gap: '0.65rem' }}>
+              {reviewQueue.slice(0, 30).map((f) => (
+                <article
+                  key={f.fact_id}
+                  style={{ border: '1px solid #d0d7de', borderRadius: 8, padding: '0.75rem' }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.4rem' }}>
+                    <strong>
+                      {f.legal_issuer} · {f.normalized_metric} ({f.financial_year}
+                      {f.fiscal_quarter ? ` ${f.fiscal_quarter}` : ''})
+                    </strong>
+                    <span className="tag">
+                      {f.review_status ?? 'unreviewed'} · {f.human_verified ? 'Human Verified' : 'Unverified'}
+                    </span>
+                  </div>
+                  <div className="small" style={{ marginTop: '0.3rem' }}>
+                    Raw: <strong>{f.raw_value}</strong> | Normalized: <strong>{f.normalized_value} {f.unit} ({f.currency})</strong> |
+                    Basis: {f.consolidated_or_standalone} | Standard: {f.accounting_standard} ({f.accounting_origin})
+                    {f.human_corrected_value ? ` | Human correction: ${f.human_corrected_value}` : ''}
+                    {f.human_corrected_metric ? ` | Metric correction: ${f.human_corrected_metric}` : ''}
+                  </div>
+                  <div className="small muted">
+                    Source: {f.document_id} (p.{f.source_page ?? 'N/A'}, {f.table_or_section}) · Method: {f.extraction_method}
+                  </div>
+                  {f.supporting_passage ? (
+                    <pre
+                      className="small"
+                      style={{ whiteSpace: 'pre-wrap', background: '#f8f9fa', padding: '0.45rem', borderRadius: 4, marginTop: '0.4rem' }}
+                    >
+                      {f.supporting_passage}
+                    </pre>
+                  ) : null}
+                  <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginTop: '0.45rem' }}>
+                    <button type="button" className="tag" onClick={() => void handleReview(f, 'confirm')}>
+                      Confirm
+                    </button>
+                    <button type="button" className="ghost-button small" onClick={() => void handleReview(f, 'reject')}>
+                      Reject
+                    </button>
+                    <button type="button" className="ghost-button small" onClick={() => void handleReview(f, 'correct_value')}>
+                      Correct value
+                    </button>
+                    <button type="button" className="ghost-button small" onClick={() => void handleReview(f, 'correct_metric')}>
+                      Correct metric
+                    </button>
+                    <button type="button" className="ghost-button small" onClick={() => void handleReview(f, 'flag_ambiguous_unit')}>
+                      Flag unit
+                    </button>
+                    <button type="button" className="ghost-button small" onClick={() => void handleReview(f, 'flag_incorrect_period')}>
+                      Flag period
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {/* Tab F: Coverage Dashboard */}
+      {tab === 'coverage' && coverage ? (
+        <div data-testid="coverage-dashboard">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.75rem', marginBottom: '1rem' }}>
+            <div style={{ border: '1px solid #e0e3e7', borderRadius: 8, padding: '0.75rem' }}>
+              <div className="small muted">DOCUMENTS</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 700 }}>
+                {coverage.documents_extracted} / {coverage.documents_registered}
+              </div>
+              <div className="small muted">{coverage.documents_missing_or_failed} missing/blocked</div>
+            </div>
+            <div style={{ border: '1px solid #e0e3e7', borderRadius: 8, padding: '0.75rem' }}>
+              <div className="small muted">FACTS &amp; HUMAN VERIFICATION</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 700 }}>
+                {coverage.human_verified_facts} / {coverage.facts_extracted}
+              </div>
+              <div className="small muted">{coverage.flagged_facts} flagged</div>
+            </div>
+            <div style={{ border: '1px solid #e0e3e7', borderRadius: 8, padding: '0.75rem' }}>
+              <div className="small muted">OVERALL QUALITY SCORE</div>
+              <div style={{ fontSize: '1.1rem', fontWeight: 700 }}>
+                {coverage.overall_quality_score !== null ? coverage.overall_quality_score.toFixed(2) : 'Withheld (N/A)'}
+              </div>
+              <div className="small muted">{coverage.quality_score_reason}</div>
+            </div>
+          </div>
+          <div className="small" style={{ display: 'grid', gap: '0.45rem' }}>
+            <div>
+              <strong>Supported formulas ({coverage.supported_formulas.length}):</strong>{' '}
+              {coverage.supported_formulas.join(', ') || 'None'}
+            </div>
+            <div>
+              <strong>Unsupported formulas ({coverage.unsupported_formulas.length}):</strong>{' '}
+              {coverage.unsupported_formulas.join(', ') || 'None'}
+            </div>
+            <div>
+              <strong>NOT_APPLICABLE formulas ({coverage.not_applicable_formulas.length}):</strong>{' '}
+              {coverage.not_applicable_formulas.join(', ') || 'None'}
+            </div>
+            <div>
+              <strong>Missing essential metrics ({coverage.missing_metrics.length}):</strong>{' '}
+              {coverage.missing_metrics.join(', ') || 'None'}
+            </div>
+            <div>
+              <strong>Last ingestion:</strong> {coverage.last_extracted_at ?? 'Never'}
+            </div>
+          </div>
+          {Object.keys(coverage.period_coverage).length > 0 ? (
+            <table className="data-table" style={{ marginTop: '0.75rem' }}>
+              <thead>
+                <tr>
+                  <th>Period</th>
+                  <th>Facts</th>
+                  <th>Human Verified</th>
+                  <th>Bases</th>
+                  <th>Statements</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(coverage.period_coverage).map(([p, pc]) => (
+                  <tr key={p}>
+                    <td>{p}</td>
+                    <td>{pc.facts_count}</td>
+                    <td>{pc.human_verified}</td>
+                    <td className="small">{pc.bases.join(', ')}</td>
+                    <td className="small">{pc.statements.join(', ')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : null}
         </div>
       ) : null}
     </section>

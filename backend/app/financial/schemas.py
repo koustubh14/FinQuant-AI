@@ -1,7 +1,7 @@
 """Typed Pydantic schemas for Phase 2 Financial Intelligence & Deterministic Claim Verification."""
 
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
 
@@ -22,6 +22,23 @@ AuditStatus = Literal[
 ]
 RestatementStatus = Literal["original", "restated", "reclassified", "comparative", "unknown"]
 ValidationStatus = Literal["valid", "warning", "invalid", "unverified"]
+ReviewStatus = Literal[
+    "unreviewed",
+    "agent_source_checked",
+    "human_confirmed",
+    "human_rejected",
+    "human_corrected",
+    "flagged_ambiguous_unit",
+    "flagged_incorrect_period",
+]
+ReviewAction = Literal[
+    "confirm",
+    "reject",
+    "correct_value",
+    "correct_metric",
+    "flag_ambiguous_unit",
+    "flag_incorrect_period",
+]
 ClaimVerdict = Literal[
     "SUPPORTED",
     "CONTRADICTED",
@@ -30,6 +47,7 @@ ClaimVerdict = Literal[
     "NOT_COMPARABLE",
     "INVALID_CLAIM",
 ]
+FormulaApplicability = Literal["applicable", "not_applicable"]
 
 
 def _serialize_decimal(val: Decimal | None) -> str | None:
@@ -84,6 +102,12 @@ class FinancialFact(BaseModel):
     version: int = 1
     extracted_at: str
     notes: str | None = None
+    review_status: ReviewStatus = "unreviewed"
+    human_verified: bool = False
+    human_corrected_value: str | None = None
+    human_corrected_metric: str | None = None
+    last_reviewed_at: str | None = None
+    last_reviewer_id: str | None = None
 
     @field_serializer("normalized_value", "scale")
     def serialize_dec(self, value: Decimal) -> str:
@@ -285,6 +309,41 @@ class CoverageResponse(BaseModel):
     accounting_standards: list[str] = Field(default_factory=list)
     audit_statuses: dict[str, int] = Field(default_factory=dict)
     coverage_level: Literal["substantial", "partial", "limited", "none"] = "none"
+    overall_quality_score: float | None = None  # Intentionally null when essential inputs missing
+    quality_score_reason: str | None = None
+    missing_metrics: list[str] = Field(default_factory=list)
+    supported_formulas: list[str] = Field(default_factory=list)
+    unsupported_formulas: list[str] = Field(default_factory=list)
+    not_applicable_formulas: list[str] = Field(default_factory=list)
+    period_coverage: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    human_verified_facts: int = 0
+    flagged_facts: int = 0
     source_notes: list[str] = Field(default_factory=list)
     missing_gaps: list[str] = Field(default_factory=list)
     last_extracted_at: str | None = None
+
+
+class FactReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: ReviewAction
+    reviewer_id: str = Field(min_length=2, max_length=64)
+    reason: str = Field(min_length=3, max_length=500)
+    corrected_raw_value: str | None = Field(default=None, max_length=64)
+    corrected_metric: str | None = Field(default=None, max_length=80)
+    source_page_checked: int | None = Field(default=None, ge=1)
+
+
+class FactReviewRecord(BaseModel):
+    review_id: str
+    fact_id: str
+    action: ReviewAction
+    resulting_status: ReviewStatus
+    reviewer_id: str
+    reason: str
+    original_raw_value: str
+    original_metric: str
+    corrected_raw_value: str | None = None
+    corrected_metric: str | None = None
+    source_page_checked: int | None = None
+    reviewed_at: str

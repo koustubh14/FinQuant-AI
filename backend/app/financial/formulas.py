@@ -9,6 +9,32 @@ from app.financial.schemas import CitationRef, ComputedMetric, FinancialFact
 
 FORMULA_VERSION = "1.0.0"
 
+# Separate registries: banking and industrial metrics are NEVER conflated.
+BANKING_ONLY_FORMULAS = frozenset(
+    {
+        "nii_growth",
+        "deposits_growth",
+        "advances_growth",
+        "credit_to_deposit_ratio",
+        "nim",
+        "gross_npa_ratio",
+        "net_npa_ratio",
+        "casa_ratio",
+        "car_ratio",
+        "tier1_ratio",
+    }
+)
+INDUSTRIAL_ONLY_FORMULAS = frozenset(
+    {
+        "debt_to_equity",
+        "current_ratio",
+        "free_cash_flow",
+        "debt_growth",
+        "operating_margin",
+        "ebitda_margin",
+    }
+)
+
 FORMULA_REGISTRY: dict[str, dict[str, str]] = {
     "revenue_growth": {
         "display_name": "Revenue Growth (%)",
@@ -82,7 +108,28 @@ FORMULA_REGISTRY: dict[str, dict[str, str]] = {
         "unit": "percent",
         "alternative": "Where EBITDA is not separately reported, derived as EBIT + D&A.",
     },
+    "credit_to_deposit_ratio": {
+        "display_name": "Credit-to-Deposit Ratio (%)",
+        "expression": "(Net Loans & Advances / Total Deposits) × 100",
+        "unit": "percent",
+        "alternative": "Banking-only metric. Net advances (post credit-loss allowance) used per SEC 20-F disclosure.",
+    },
 }
+
+
+def check_formula_applicability(formula_id: str, *, is_bank: bool) -> tuple[bool, str | None]:
+    """Explicitly classify unsuitable banking/industrial formulas as NOT_APPLICABLE."""
+    if is_bank and formula_id in INDUSTRIAL_ONLY_FORMULAS:
+        return (
+            False,
+            f"NOT_APPLICABLE: '{formula_id}' is an industrial metric and is misleading for banking issuers.",
+        )
+    if not is_bank and formula_id in BANKING_ONLY_FORMULAS:
+        return (
+            False,
+            f"NOT_APPLICABLE: '{formula_id}' is a banking-specific metric and does not apply to non-bank issuers.",
+        )
+    return True, None
 
 
 def _now() -> str:

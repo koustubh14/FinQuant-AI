@@ -321,6 +321,41 @@ export interface FinancialFact {
   version: number;
   extracted_at: string;
   notes: string | null;
+  review_status?: string;
+  human_verified?: boolean;
+  human_corrected_value?: string | null;
+  human_corrected_metric?: string | null;
+  last_reviewer_id?: string | null;
+  last_reviewed_at?: string | null;
+}
+
+export interface FactReviewQueueItem extends FinancialFact {
+  accounting_origin: string;
+  supporting_passage: string | null;
+  table_or_section: string;
+}
+
+export type FactReviewAction =
+  | 'confirm'
+  | 'reject'
+  | 'correct_value'
+  | 'correct_metric'
+  | 'flag_ambiguous_unit'
+  | 'flag_incorrect_period';
+
+export interface FactReviewRecord {
+  review_id: string;
+  fact_id: string;
+  action: FactReviewAction;
+  resulting_status: string;
+  reviewer_id: string;
+  reason: string;
+  original_raw_value: string;
+  original_metric: string;
+  corrected_raw_value: string | null;
+  corrected_metric: string | null;
+  source_page_checked: number | null;
+  reviewed_at: string;
 }
 
 export interface FinancialStatementRow {
@@ -433,6 +468,18 @@ export interface FinancialCoverageResponse {
   accounting_standards: string[];
   audit_statuses: Record<string, number>;
   coverage_level: 'substantial' | 'partial' | 'limited' | 'none';
+  overall_quality_score: number | null;
+  quality_score_reason: string | null;
+  missing_metrics: string[];
+  supported_formulas: string[];
+  unsupported_formulas: string[];
+  not_applicable_formulas: string[];
+  period_coverage: Record<
+    string,
+    { facts_count: number; bases: string[]; statements: string[]; human_verified: number }
+  >;
+  human_verified_facts: number;
+  flagged_facts: number;
   source_notes: string[];
   missing_gaps: string[];
   last_extracted_at: string | null;

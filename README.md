@@ -469,6 +469,27 @@ uv run python backend/scripts/evaluate_phase2.py
 Added **`FinancialIntelligenceWorkspace.tsx`** (`#financial-intelligence`) with four tabs:
 **A. Financial Statements**, **B. Metric Analysis**, **C. Claim Verification**, and **D. Evidence & Audit Trail** — clearly distinguishing extracted facts, normalized facts, calculated metrics, user claims, and unavailable data. Existing quantitative dashboard, `BUY/HOLD/SELL` logic, `/api/analyze`, `/api/rag/*`, and `/api/research/*` remain untouched.
 
+### Phase 2.1: Financial Data Validation & Accounting Integrity
+
+- **Expanded Corpus (`208` unique traceable facts, up from `168`):**
+  - `RELIANCE`: **`76`** facts (added Standalone P&L p.59 & Standalone CF p.61 alongside Consolidated P&L/BS/CF + Q1/Q2 FY27).
+  - `INFY`: **`28`** facts (extracted full audited IFRS USD Consolidated Balance Sheet & Cash Flow Statement from official SEC Form 20-F HTML; `A = L + E` and `CFO + CFI + CFF = Net Change` reconcile exactly).
+  - `HDFCBANK`: **`66`** facts (added `credit_to_deposit_ratio = 99.97%` for `FY2025-26`; `Net NPA %` and `CASA ratio` explicitly reported missing — never inferred).
+- **Immutable Human Fact Review Workflow:**
+  - `GET /api/financial/review/queue` · `POST /api/financial/facts/{fact_id}/review` · `GET /api/financial/facts/{fact_id}/reviews` · `GET /api/financial/audit`
+  - SQLite table `fact_human_reviews` stores `confirm`, `reject`, `correct_value`, `correct_metric`, `flag_ambiguous_unit`, and `flag_incorrect_period` overlays **without ever overwriting original extracted `raw_value`**.
+  - Added **Tab E (`Human Fact Review`)** and **Tab F (`Coverage Dashboard`)** to `FinancialIntelligenceWorkspace.tsx`.
+- **Banking Formula Separation & Strict Comparability:**
+  - Separate `BANKING_ONLY_FORMULAS` and `INDUSTRIAL_ONLY_FORMULAS` registries; unsuitable ratios return explicit `NOT_APPLICABLE` (`debt_to_equity` on `HDFCBANK`, `credit_to_deposit_ratio` on `RELIANCE`).
+  - Strict cross-standard guard refuses silent mixing of `IndAS`, `SEC_20F_US_GAAP`, `SEC_20F_IFRS`, `US_GAAP`, and `IFRS` without explicit conversion rules.
+  - Coverage dashboard withholds `overall_quality_score` (`null`) whenever essential metrics are missing or facts are not yet human-verified.
+- **Metric-Specific Claim Tolerances:** `±0.5 pp` (growth), `±0.3 pp` (margins), `±0.1 pp` (banking ratios), `±0.2 pp` (`credit_to_deposit_ratio` / `casa_ratio`), `±0.05x` (multiples).
+- **Phase 2.1 Validation Report (`backend/evaluations/reports/phase2_1_eval_report.json`):**
+  - `60/60` source-text string checks (`review_status = "agent_source_checked"`, **`human_verified = 0`** — AI checks are never labeled human-verified ground truth).
+  - `7/7` accounting identity reconciliations passed (`RELIANCE` & `INFY` `A = L + E`, `RELIANCE` total debt `= 374,421`, `INFY` CF net change).
+  - `32/32` independent `Decimal` formula checks matched exactly.
+  - `32/32` hardened claim-verification checks across all 6 verdicts (`SUPPORTED`, `CONTRADICTED`, `PARTIALLY_SUPPORTED`, `INSUFFICIENT_EVIDENCE`, `NOT_COMPARABLE`, `INVALID_CLAIM`).
+
 ## Disclaimer
 
 Research and education only. Results are uncertain, provider data is unaudited,

@@ -38,6 +38,10 @@ _METRIC_PATTERNS: list[tuple[str, str]] = [
     (r"\bcapital adequacy\b|\bcar\b|\bcrar\b", "capital_adequacy_ratio"),
     (r"\btier\s*(?:1|i)\s*capital\b", "tier1_capital_ratio"),
     (r"\bcasa\b", "casa_ratio"),
+    (
+        r"\bcredit[- ]to[- ]deposit\b|\bcd ratio\b|\bloan[- ]to[- ]deposit\b",
+        "credit_to_deposit_ratio",
+    ),
     (r"\bdeposits?\b", "deposits"),
     (r"\badvances\b|\bloans\b", "advances"),
     (r"\boperating cash flow\b|\bcash flow from operating\b|\bcfo\b", "operating_cash_flow"),
@@ -58,7 +62,7 @@ _FY_RE = re.compile(r"\bFY\s*(\d{4})(?:\s*-\s*(\d{2,4}))?\b", re.IGNORECASE)
 _NUM_PCT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*%")
 _NUM_RATIO_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:x\b|times\b)", re.IGNORECASE)
 _NUM_THRESHOLD_RE = re.compile(
-    r"\b(?:above|below|under|over|exceeded|greater than|less than|more than)\s+(\d+(?:\.\d+)?)(?!\s*%)",
+    r"\b(?:above|below|under|over|exceeded|greater than|less than|more than)\s+(\d+(?:\.\d+)?)\b(?!\s*%)",
     re.IGNORECASE,
 )
 
@@ -83,6 +87,27 @@ def _previous_fy(fy: str) -> str | None:
     y1 = int(m.group(1)) - 1
     y2 = int(m.group(2)) - 1
     return f"FY{y1}-{y2:02d}"
+
+
+_TOLERANCE_BY_METRIC: dict[str, Decimal] = {
+    "revenue_from_operations": Decimal("0.5"),
+    "profit_after_tax": Decimal("0.5"),
+    "operating_margin": Decimal("0.3"),
+    "net_profit_margin": Decimal("0.3"),
+    "net_interest_margin": Decimal("0.1"),
+    "gross_npa": Decimal("0.1"),
+    "net_npa": Decimal("0.1"),
+    "capital_adequacy_ratio": Decimal("0.1"),
+    "tier1_capital_ratio": Decimal("0.1"),
+    "casa_ratio": Decimal("0.2"),
+    "debt_to_equity": Decimal("0.05"),
+    "current_ratio": Decimal("0.05"),
+    "credit_to_deposit_ratio": Decimal("0.2"),
+}
+
+
+def _metric_tolerance(metric: str, default_pp: Decimal) -> Decimal:
+    return _TOLERANCE_BY_METRIC.get(metric, default_pp)
 
 
 def _detect_ticker(claim: str) -> str | None:
@@ -249,15 +274,22 @@ def verify_claim(request: ClaimVerifyRequest, store: FinancialFactStore) -> Clai
             limitations=["Verify document coverage via GET /api/financial/coverage/{ticker}."],
         )
 
-    tol_pp = Decimal(str(request.tolerance_pp))
+    tol_pp = _metric_tolerance(metric, Decimal(str(request.tolerance_pp)))
 
-    # --- Case A: Derived ratio claims (operating_margin, net_profit_margin, debt_to_equity, current_ratio) ---
-    if metric in {"operating_margin", "net_profit_margin", "debt_to_equity", "current_ratio"}:
+    # --- Case A: Derived ratio claims (operating_margin, net_profit_margin, debt_to_equity, current_ratio, credit_to_deposit_ratio) ---
+    if metric in {
+        "operating_margin",
+        "net_profit_margin",
+        "debt_to_equity",
+        "current_ratio",
+        "credit_to_deposit_ratio",
+    }:
         num_map = {
             "operating_margin": ("ebit", "revenue_from_operations", True),
             "net_profit_margin": ("profit_after_tax", "revenue_from_operations", True),
             "debt_to_equity": ("total_borrowings", "total_equity", False),
             "current_ratio": ("current_assets", "current_liabilities", False),
+            "credit_to_deposit_ratio": ("advances", "deposits", True),
         }
         num_m, den_m, is_pct = num_map[metric]
         num_f = _find_fact(store, ticker, num_m, fy, request.basis)
