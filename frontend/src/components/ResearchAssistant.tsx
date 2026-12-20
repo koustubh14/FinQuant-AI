@@ -1,26 +1,32 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { askRag, getRagStatus } from '../services/api'
-import type { RAGResponse, RAGStatus } from '../types'
+import type { RAGResponse, RAGStatus, RetrievalStrategy } from '../types'
 import { safeUrl } from '../utils'
 
 const EXAMPLE_QUESTIONS = [
   "What are Apple's major business risks?",
   'What does management say about competitive pressure?',
   'What are the major supply-chain dependencies?',
-  'What strategic priorities are described in the filing?',
+  'What were iPhone net sales in FY2026?',
 ]
 
 const STATUS_LABELS: Record<RAGResponse['status'], string> = {
-  answered: 'Grounded answer',
+  answered: 'Evidence extracted',
   insufficient_evidence: 'Insufficient evidence',
   no_documents: 'No filing indexed',
-  unconfigured: 'API key required',
-  unavailable: 'Provider unavailable',
+  blocked: 'Blocked by safety guard',
+}
+
+const STRATEGY_LABELS: Record<RetrievalStrategy, string> = {
+  hybrid: 'Hybrid (BM25 + TF-IDF)',
+  bm25: 'Okapi BM25',
+  tfidf: 'TF-IDF Cosine',
 }
 
 export function ResearchAssistant({ defaultTicker = 'AAPL' }: { defaultTicker?: string }) {
   const [ticker, setTicker] = useState(defaultTicker)
+  const [strategy, setStrategy] = useState<RetrievalStrategy>('hybrid')
   const [question, setQuestion] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -35,7 +41,10 @@ export function ResearchAssistant({ defaultTicker = 'AAPL' }: { defaultTicker?: 
     let active = true
     getRagStatus()
       .then((data) => {
-        if (active) setStatus(data)
+        if (active) {
+          setStatus(data)
+          setStrategy(data.default_strategy)
+        }
       })
       .catch(() => {
         if (active) setStatus(null)
@@ -45,13 +54,18 @@ export function ResearchAssistant({ defaultTicker = 'AAPL' }: { defaultTicker?: 
     }
   }, [])
 
-  async function submitQuestion(q: string) {
+  async function submitQuestion(q: string, overrideStrategy?: RetrievalStrategy) {
     const trimmed = q.trim()
     if (trimmed.length < 3) return
     setLoading(true)
     setError('')
     try {
-      const response = await askRag(ticker.trim().toUpperCase(), trimmed, 5)
+      const response = await askRag(
+        ticker.trim().toUpperCase(),
+        trimmed,
+        5,
+        overrideStrategy ?? strategy,
+      )
       setResult(response)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to query financial research assistant.')
@@ -66,28 +80,27 @@ export function ResearchAssistant({ defaultTicker = 'AAPL' }: { defaultTicker?: 
   }
 
   const tickers = status?.available_tickers?.length ? status.available_tickers : ['AAPL']
+  const strategies = status?.available_strategies?.length
+    ? status.available_strategies
+    : (['hybrid', 'bm25', 'tfidf'] as RetrievalStrategy[])
 
   return (
     <section className="panel rag-panel" id="research-assistant">
       <div className="panel-head">
         <div>
-          <p className="eyebrow">RAG / Official SEC EDGAR Filings</p>
+          <p className="eyebrow">Retrieval / Official SEC EDGAR Filings · Zero-Cost</p>
           <h2>Ask Financial Research</h2>
         </div>
         <span className="tag">
-          {status
-            ? status.configured && status.embeddings_ready
-              ? `${status.chunk_count} chunks ready`
-              : status.embeddings_ready
-                ? 'Key required'
-                : `${status.chunk_count} chunks · unembedded`
-            : 'Filing Q&A'}
+          {status?.ready ? `${status.chunk_count} chunks · Extractive (no LLM)` : 'Extractive · No LLM'}
         </span>
       </div>
 
       <p className="small muted">
-        Evidence-grounded Q&amp;A over official annual filings. Answers never alter Python quantitative
-        calculations or BUY/HOLD/SELL recommendations.
+        Deterministic <strong>BM25 / TF-IDF lexical retrieval</strong> over official annual filings.
+        Responses are <strong>evidence-extracted verbatim</strong> with verified citations — no LLM
+        generation, no API keys, and zero impact on Python quantitative calculations or
+        BUY/HOLD/SELL recommendations.
       </p>
 
       <form className="rag-form" onSubmit={handleSubmit}>
@@ -102,6 +115,20 @@ export function ResearchAssistant({ defaultTicker = 'AAPL' }: { defaultTicker?: 
             {!tickers.includes(ticker) ? <option value={ticker}>{ticker}</option> : null}
           </select>
         </label>
+        <label className="rag-ticker">
+          Strategy
+          <select
+            value={strategy}
+            onChange={(e) => setStrategy(e.target.value as RetrievalStrategy)}
+            aria-label="Retrieval strategy"
+          >
+            {strategies.map((s) => (
+              <option key={s} value={s}>
+                {STRATEGY_LABELS[s]}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="rag-question">
           Question
           <input
@@ -114,7 +141,7 @@ export function ResearchAssistant({ defaultTicker = 'AAPL' }: { defaultTicker?: 
           />
         </label>
         <button className="primary-button" type="submit" disabled={loading || question.trim().length < 3}>
-          {loading ? 'Searching…' : 'Ask'}
+          {loading ? 'Searching…' : 'Search'}
         </button>
       </form>
 
@@ -143,7 +170,7 @@ export function ResearchAssistant({ defaultTicker = 'AAPL' }: { defaultTicker?: 
 
       {loading ? (
         <div className="loading" role="status">
-          Retrieving relevant filing passages and generating a citation-verified answer…
+          Scoring filing chunks and extracting cited evidence passages…
         </div>
       ) : null}
 
@@ -155,8 +182,8 @@ export function ResearchAssistant({ defaultTicker = 'AAPL' }: { defaultTicker?: 
             </span>
             <span className="small muted">
               {result.ticker}
-              {result.model ? ` · ${result.model}` : ''}
-              {` · ${result.retrieval.chunks_retrieved} chunks · ${result.latency.total_ms.toFixed(0)} ms`}
+              {` · ${STRATEGY_LABELS[result.retrieval.strategy]}`}
+              {` · ${result.retrieval.chunks_retrieved} passages · ${result.latency.total_ms.toFixed(1)} ms`}
             </span>
           </div>
 
@@ -182,7 +209,7 @@ export function ResearchAssistant({ defaultTicker = 'AAPL' }: { defaultTicker?: 
                         <strong>
                           {cite.document_title} · FY{cite.fiscal_year}
                         </strong>
-                        <span className="mono small">sim {cite.score.toFixed(3)}</span>
+                        <span className="mono small">score {cite.score.toFixed(3)}</span>
                       </div>
                       <p className="small muted">
                         {cite.section}
@@ -206,7 +233,7 @@ export function ResearchAssistant({ defaultTicker = 'AAPL' }: { defaultTicker?: 
 
           {result.evidence.length > 0 ? (
             <details>
-              <summary>Inspect retrieved evidence ({result.evidence.length} passages)</summary>
+              <summary>Inspect retrieved passages ({result.evidence.length} chunks)</summary>
               <div className="rag-evidence-list">
                 {result.evidence.map((ev) => (
                   <div key={ev.chunk_id} className="rag-evidence-item">
@@ -215,7 +242,7 @@ export function ResearchAssistant({ defaultTicker = 'AAPL' }: { defaultTicker?: 
                         {ev.section} · FY{ev.fiscal_year}
                         {ev.page != null ? ` · p.${ev.page}` : ''}
                       </b>
-                      <span className="mono small">{ev.score.toFixed(3)}</span>
+                      <span className="mono small">score {ev.score.toFixed(3)}</span>
                     </div>
                     <p className="small">{ev.excerpt}</p>
                     <small className="mono muted">{ev.chunk_id}</small>

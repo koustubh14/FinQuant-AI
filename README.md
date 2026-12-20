@@ -270,31 +270,28 @@ or production monitoring is included. SQLite is for local research, with no
 retention policy yet. See [technical report](docs/TECHNICAL_REPORT.md) and
 [honest scorecard](docs/PROJECT_SCORECARD.md).
 
-## Financial RAG Assistant
+## Financial RAG Assistant (Zero-Cost Lexical + Extractive)
 
-A separate, citation-grounded RAG subsystem (`backend/app/rag/`) answers research
-questions over official SEC EDGAR filings without modifying Python quantitative
-calculations or BUY/HOLD/SELL recommendations.
+A separate, **zero-cost, no-LLM** retrieval subsystem (`backend/app/rag/`) answers
+research questions over official SEC EDGAR filings using deterministic
+**Okapi BM25**, **TF-IDF (`scikit-learn` cosine similarity)**, and **Hybrid**
+lexical retrieval. It requires **no API keys, no external inference services, no
+embeddings, and no local LLM (no Ollama)**. Quantitative Python calculations and
+`BUY/HOLD/SELL` recommendations are never modified.
 
 ```mermaid
 flowchart LR
   EDGAR[SEC EDGAR AAPL FY2026 10-K] --> LOAD[HTML / PDF Loader]
   LOAD --> CHUNK[Section-Aware Chunker]
-  CHUNK --> EMB[Gemini Embeddings<br/>gemini-embedding-001]
-  EMB --> LOCAL[(Local ChromaDB)]
-  EMB --> BUNDLE[Read-Only Bundled JSON Index]
-  Q[User Question + Ticker] --> RET[Metadata-Filtered Cosine Retrieval]
+  CHUNK --> BUNDLE[Read-Only Bundled JSON Index<br/>50 chunks, 129 KB]
+  Q[User Question + Ticker + Strategy] --> GUARD[Deterministic Safety &<br/>Temporal Guards]
+  GUARD --> RET[Metadata-Filtered Retrieval<br/>BM25 / TF-IDF / Hybrid]
   BUNDLE --> RET
-  RET --> GEN[Gemini Generation<br/>Strict Grounding + Prompt Guards]
-  GEN --> VER[Citation Verification]
+  RET --> EXT[Verbatim Extractive Answerer<br/>No LLM]
+  EXT --> VER[Citation ID Verification]
   VER --> API[POST /api/rag/ask]
   API --> UI[Ask Financial Research Panel]
 ```
-
-### Local vs. Vercel Vector Storage
-
-- **Local ingestion/development:** Supports persistent ChromaDB (`--chroma`, optional dependency group `uv sync --group rag`).
-- **Vercel serverless runtime:** Loads the compact, immutable, read-only `backend/app/rag/data/rag_index.json` bundle (50 chunks from Apple's FY2026 Form 10-K, ~130 KB, explicitly included via `vercel.json` `includeFiles`), embeds queries with Gemini, and runs NumPy cosine similarity without writing to disk.
 
 ### Source Filing Bundled
 
@@ -303,39 +300,39 @@ flowchart LR
 - **Accession Number:** `0000320193-26-000026`
 - **SHA-256:** `49964cb56e934a717368590920d40cf5d1c04c0c9ad79da485edf59e48261b51`
 - **URL:** https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm
-- **Chunks bundled:** 50 balanced chunks across Item 1 (Business, 11), Item 1A (Risk Factors, 19), Item 1B (2), Item 7 (MD&A + tables, 15), and Item 7A (Market Risk, 3).
+- **Chunks bundled:** 50 balanced chunks across Item 1 (Business, 11), Item 1A (Risk Factors, 19), Item 1B (2), Item 7 (MD&A + tables, 15), and Item 7A (Market Risk, 3) in `backend/app/rag/data/rag_index.json` (explicitly included via `vercel.json` `includeFiles`).
 
 ### RAG API Endpoints
 
-- `GET /api/rag/status` — reports configuration readiness, indexed tickers, chunk count, and model names (no secrets exposed).
-- `POST /api/rag/ask` — accepts `{ ticker, question, fiscal_year?, document_type?, top_k }`, enforces strict ticker isolation, verifies every returned citation against retrieved chunks, and returns `{ status, ticker, answer, model, citations, evidence, source_documents, retrieval, latency, warnings }`.
-
-### Required Server-Side Environment Variables
-
-- `GEMINI_API_KEY` — Gemini Developer API key (never committed or exposed to frontend).
-- `GEMINI_MODEL` — defaults to `gemini-3.5-flash-lite` (override if needed).
-- `GEMINI_EMBEDDING_MODEL` — defaults to `gemini-embedding-001`.
-- `GEMINI_EMBEDDING_DIMENSIONS` — defaults to `768`.
+- `GET /api/rag/status` — reports readiness (`ready`, `mode: "extractive"`, `llm_used: false`, `requires_api_key: false`), default and available strategies (`bm25`, `tfidf`, `hybrid`), indexed tickers, and chunk count.
+- `POST /api/rag/ask` — accepts `{ ticker, question, fiscal_year?, document_type?, top_k, strategy? }`, enforces strict ticker/fiscal-year/document-type filtering, blocks prompt-injection attempts and future-price/live-data queries deterministically, extracts verbatim passages, verifies every citation ID against retrieved chunks, and returns `{ status, answer_mode, ticker, answer, extracted_passages, citations, evidence, source_documents, retrieval, latency, warnings }`.
 
 ### Ingestion & Evaluation Commands
 
 ```powershell
-# Re-ingest and generate real Gemini embeddings (requires GEMINI_API_KEY)
-uv run python backend/scripts/ingest_filing.py --input data/filings/aapl-20260926.htm --ticker AAPL --company "Apple Inc." --cik 0000320193 --fiscal-year 2026 --filing-date 2026-11-03 --period-end 2026-09-26 --accession-number 0000320193-26-000026 --source-url "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm" --document-title "Apple Inc. Form 10-K (FY2026)" --max-chunks 50 --embed
+# Re-ingest official SEC filing into compact JSON chunk index (no API key needed)
+uv run python backend/scripts/ingest_filing.py --input data/filings/aapl-20260926.htm --ticker AAPL --company "Apple Inc." --cik 0000320193 --fiscal-year 2026 --filing-date 2026-11-03 --period-end 2026-09-26 --accession-number 0000320193-26-000026 --source-url "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm" --document-title "Apple Inc. Form 10-K (FY2026)" --max-chunks 50
 
-# Run reproducible retrieval evaluation (24-item golden set)
-uv run python backend/scripts/evaluate_rag.py
+# Evaluate BM25, TF-IDF, and Hybrid on the 24-item golden set (zero API calls)
+uv run python backend/scripts/evaluate_rag.py --strategy all
 ```
 
-### Evaluation Status
+### Measured Evaluation Results (24-Item Golden Set, K=5)
 
-`backend/evaluations/rag_golden_set.jsonl` contains **24 human-verifiable examples** referencing real chunk IDs from Apple's FY2026 10-K (business model, risk factors, supply chain, financial tables, management commentary, market risk, insufficient evidence, cross-company MSFT/NVDA isolation, and prompt-injection cases).
+Evaluated deterministically against `backend/evaluations/rag_golden_set.jsonl` (18 answerable AAPL items + 6 unanswerable/cross-company/prompt-injection items). Reports saved in `backend/evaluations/reports/rag_eval_report.json` and `.csv`.
 
-- **Current environment status:** `GEMINI_API_KEY` is not configured, so the bundled index currently ships with **chunks only (`embeddings_present: false`)**.
-- **Retrieval metrics (`Precision@5`, `Recall@5`, `Hit Rate@5`, `MRR@5`, `nDCG@5`):** Not yet measured (reported honestly as `null` in `rag_eval_report.json` until embeddings are generated with `GEMINI_API_KEY`).
-- **RAGAS LLM-as-judge evaluation:** Integrated as an optional dependency group (`uv sync --group eval`) and intentionally excluded from CI and Vercel runtime.
-- **Cross-company/injection/unconfigured smoke run:** `api_errors: 0`, `abstention_accuracy: 1.0` over the `4/24` evaluated items (2 unindexed tickers `MSFT`/`NVDA` + 2 deterministically blocked prompt-injection attempts; **not** full-system accuracy). All 18 answerable AAPL items remain unmeasured until `GEMINI_API_KEY` is configured.
-- **Security & citation limitation:** Clearly malicious prompt-injection inputs are deterministically blocked before calling the embedder or generator (`status: "insufficient_evidence"`). Citation ID verification guarantees traceability to retrieved chunks, **not** semantic entailment of every generated claim.
+| Strategy | Retrieval Eval | Citation Eval | Precision@5 | Recall@5 | Hit Rate@5 | MRR@5 | nDCG@5 | Citation Prec. | Abstention Acc. | Overall Answerability | Avg Total ms |
+| --- | :---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **BM25** | `18/18` | `18/18` | `0.2333` | `0.7037` | `0.8333` | `0.6806` | `0.6148` | `1.0000` | `1.0000` (`6/6`) | `1.0000` (`24/24`) | `22.24` |
+| **TF-IDF** | `18/18` | `16/18` | `0.2000` | `0.6018` | `0.7778` | `0.6500` | `0.5566` | `1.0000` | `1.0000` (`6/6`) | `0.9167` (`22/24`) | `12.70` |
+| **Hybrid** | `18/18` | `18/18` | `0.2333` | `0.7037` | `0.8333` | `0.6667` | `0.6145` | `1.0000` | `1.0000` (`6/6`) | `1.0000` (`24/24`) | `30.74` |
+
+### Limitations & Honesty Notes
+
+- **Not semantic search / not an LLM:** Retrieval is purely lexical (BM25 / TF-IDF cosine / Hybrid fusion). Paraphrased queries with no shared terms may miss relevant passages.
+- **Extractive answers only:** Sentences are quoted verbatim from retrieved historical filing chunks; no LLM synthesis, summarization, or interpretation is performed.
+- **Citation ID verification:** Guarantees traceability to retrieved chunk IDs, not semantic entailment of an external claim.
+- **Single bundled filing:** Only Apple (`AAPL`) FY2026 Form 10-K (50 chunks) is bundled; cross-company queries (`MSFT`, `NVDA`) intentionally return `no_documents`.
 
 ## Disclaimer
 

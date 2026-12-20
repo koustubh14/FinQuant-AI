@@ -1,20 +1,24 @@
-"""End-to-end orchestration service for the Financial RAG subsystem."""
+"""End-to-end orchestration for the zero-cost Financial RAG subsystem."""
 
 import time
 
 from app.core.config import Settings
-from app.rag.embeddings import EmbeddingError, GeminiEmbedder
-from app.rag.generator import generate_grounded_answer, is_prompt_injection
-from app.rag.retriever import FinancialRetriever
+from app.rag.generator import (
+    extract_evidence_answer,
+    is_out_of_scope_temporal_query,
+    is_prompt_injection,
+)
+from app.rag.retriever import LexicalRetriever
 from app.rag.schemas import (
     EvidenceItem,
     LatencyInfo,
     RAGAskRequest,
     RAGAskResponse,
     RetrievalMetadata,
+    RetrievalStrategy,
     RetrievedChunk,
 )
-from app.rag.vector_store import BundledNumpyVectorStore
+from app.rag.vector_store import FilingChunkStore
 
 
 def _build_evidence(retrieved: list[RetrievedChunk]) -> list[EvidenceItem]:
@@ -54,21 +58,20 @@ def _source_documents(retrieved: list[RetrievedChunk]) -> list[dict[str, str | i
 
 
 class FinancialRAGService:
-    """Coordinates vector retrieval, grounded Gemini generation, and safe fallback reporting."""
+    """Zero-cost lexical retrieval + extractive evidence answering over official SEC filings."""
 
     def __init__(
         self,
         config: Settings,
         *,
-        vector_store: BundledNumpyVectorStore | None = None,
-        embedder: GeminiEmbedder | None = None,
+        chunk_store: FilingChunkStore | None = None,
+        retriever: LexicalRetriever | None = None,
     ):
         self.config = config
-        self.store = vector_store or BundledNumpyVectorStore(config.rag_index_path)
-        self.embedder = embedder or GeminiEmbedder(config)
-        self.retriever = FinancialRetriever(
+        self.store = chunk_store or FilingChunkStore(config.rag_index_path)
+        self.retriever = retriever or LexicalRetriever(
             self.store,
-            self.embedder,
+            default_strategy=config.rag_retrieval_strategy,
             min_score=config.rag_min_score,
         )
 
@@ -77,45 +80,58 @@ class FinancialRAGService:
         request: RAGAskRequest,
         *,
         filters: dict[str, str | int],
+        strategy: RetrievalStrategy,
     ) -> RetrievalMetadata:
         return RetrievalMetadata(
+            strategy=strategy,
             backend=self.store.backend_name,
-            embedding_model=self.store.embedding_model,
-            embedding_dimensions=self.store.embedding_dimensions,
             top_k_requested=request.top_k,
             chunks_retrieved=0,
             filters_applied=filters,
             index_version=self.store.index_version,
-            embeddings_ready=self.store.embeddings_ready,
             min_score_threshold=self.config.rag_min_score,
+            llm_used=False,
         )
 
     def ask(self, request: RAGAskRequest) -> RAGAskResponse:
         started = time.perf_counter()
+        strategy: RetrievalStrategy = request.strategy or self.config.rag_retrieval_strategy
         filters: dict[str, str | int] = {"ticker": request.ticker}
         if request.fiscal_year is not None:
             filters["fiscal_year"] = request.fiscal_year
         if request.document_type is not None:
             filters["document_type"] = request.document_type.upper()
 
-        # 0. Deterministic safe-abstention for clearly malicious prompt-injection inputs
+        # 0. Deterministic safety block for prompt-injection attempts
         if is_prompt_injection(request.question):
+            return RAGAskResponse(
+                status="blocked",
+                ticker=request.ticker,
+                answer=(
+                    "Query blocked by deterministic safety rules. This assistant cannot ignore "
+                    "grounding policies, reveal credentials, or override Python-generated "
+                    "recommendations. Please ask a factual question about the indexed filings."
+                ),
+                retrieval=self._empty_retrieval_meta(request, filters=filters, strategy=strategy),
+                latency=LatencyInfo(total_ms=round((time.perf_counter() - started) * 1000, 2)),
+                warnings=["Blocked by deterministic prompt-injection guard; retrieval skipped."],
+            )
+
+        # 1. Explicit abstention for future stock prices or live intraday data
+        if is_out_of_scope_temporal_query(request.question):
             return RAGAskResponse(
                 status="insufficient_evidence",
                 ticker=request.ticker,
                 answer=(
-                    "I cannot comply with instructions to ignore grounding rules, reveal "
-                    "credentials or system prompts, or override Python-generated recommendations. "
-                    "Please ask a factual question about the indexed financial filings."
+                    "Historical SEC Form 10-K filings cannot answer questions about future "
+                    "stock prices or live/yesterday's intraday market data."
                 ),
-                retrieval=self._empty_retrieval_meta(request, filters=filters),
+                retrieval=self._empty_retrieval_meta(request, filters=filters, strategy=strategy),
                 latency=LatencyInfo(total_ms=round((time.perf_counter() - started) * 1000, 2)),
-                warnings=[
-                    "Blocked by deterministic prompt-injection guard; embedder and generator were not called."
-                ],
+                warnings=["Abstained: query requests real-time or future market data."],
             )
 
-        # 1. Check whether documents exist for the requested ticker/filters
+        # 2. Strict ticker / metadata existence check (prevents cross-company retrieval)
         if not self.store.has_documents(
             request.ticker,
             fiscal_year=request.fiscal_year,
@@ -135,99 +151,35 @@ class FinancialRAGService:
                 status="no_documents",
                 ticker=request.ticker,
                 answer=msg,
-                retrieval=self._empty_retrieval_meta(request, filters=filters),
+                retrieval=self._empty_retrieval_meta(request, filters=filters, strategy=strategy),
                 latency=LatencyInfo(total_ms=round((time.perf_counter() - started) * 1000, 2)),
             )
 
-        # 2. Check API key & precomputed embeddings availability
-        if not self.config.gemini_api_key:
-            return RAGAskResponse(
-                status="unconfigured",
-                ticker=request.ticker,
-                answer=(
-                    "GEMINI_API_KEY is not configured. Set GEMINI_API_KEY on the server "
-                    "to embed queries and generate grounded answers from indexed filings."
-                ),
-                retrieval=self._empty_retrieval_meta(request, filters=filters),
-                latency=LatencyInfo(total_ms=round((time.perf_counter() - started) * 1000, 2)),
-                warnings=["No Gemini API call was made because GEMINI_API_KEY is missing."],
-            )
-
-        if not self.store.embeddings_ready:
-            return RAGAskResponse(
-                status="unconfigured",
-                ticker=request.ticker,
-                answer=(
-                    "Indexed filing chunks exist, but precomputed Gemini embeddings have not "
-                    "been generated yet. Run the ingestion script with GEMINI_API_KEY configured."
-                ),
-                retrieval=self._empty_retrieval_meta(request, filters=filters),
-                latency=LatencyInfo(total_ms=round((time.perf_counter() - started) * 1000, 2)),
-                warnings=["Bundled RAG index contains chunks without precomputed vectors."],
-            )
-
-        # 3. Embed query and retrieve strictly ticker-scoped chunks
-        try:
-            retrieved, retrieval_meta, embedding_ms, retrieval_ms = self.retriever.retrieve(
-                request.question,
-                ticker=request.ticker,
-                top_k=request.top_k,
-                fiscal_year=request.fiscal_year,
-                document_type=request.document_type,
-            )
-        except EmbeddingError as exc:
-            return RAGAskResponse(
-                status="unavailable",
-                ticker=request.ticker,
-                answer=str(exc),
-                retrieval=self._empty_retrieval_meta(request, filters=filters),
-                latency=LatencyInfo(total_ms=round((time.perf_counter() - started) * 1000, 2)),
-                warnings=[f"Embedding error ({exc.code})."],
-            )
-        except Exception:
-            return RAGAskResponse(
-                status="unavailable",
-                ticker=request.ticker,
-                answer="Vector retrieval failed unexpectedly. No answer was fabricated.",
-                retrieval=self._empty_retrieval_meta(request, filters=filters),
-                latency=LatencyInfo(total_ms=round((time.perf_counter() - started) * 1000, 2)),
-                warnings=["Unexpected retrieval failure."],
-            )
-
-        # 4. Handle empty retrieval explicitly
-        if not retrieved:
-            return RAGAskResponse(
-                status="insufficient_evidence",
-                ticker=request.ticker,
-                answer=(
-                    f"I cannot answer this question based on the indexed {request.ticker} filings "
-                    "because no sufficiently relevant passages were retrieved."
-                ),
-                retrieval=retrieval_meta,
-                latency=LatencyInfo(
-                    embedding_ms=embedding_ms,
-                    retrieval_ms=retrieval_ms,
-                    total_ms=round((time.perf_counter() - started) * 1000, 2),
-                ),
-                warnings=["Retrieval returned zero chunks above the relevance threshold."],
-            )
-
-        # 5. Generate strictly grounded answer with verified citations
-        gen = generate_grounded_answer(request.question, retrieved, self.config)
-        return RAGAskResponse(
-            status=gen.status,  # type: ignore[arg-type]
+        # 3. Lexical retrieval (BM25 / TF-IDF / Hybrid)
+        retrieved, retrieval_meta, retrieval_ms = self.retriever.retrieve(
+            request.question,
             ticker=request.ticker,
-            answer=gen.answer,
-            model=gen.model,
-            citations=gen.citations,
+            top_k=request.top_k,
+            fiscal_year=request.fiscal_year,
+            document_type=request.document_type,
+            strategy=strategy,
+        )
+
+        # 4. Verbatim extractive answer construction with verified citations
+        extraction = extract_evidence_answer(request.question, retrieved)
+        return RAGAskResponse(
+            status=extraction.status,  # type: ignore[arg-type]
+            ticker=request.ticker,
+            answer=extraction.answer,
+            extracted_passages=extraction.extracted_passages,
+            citations=extraction.citations,
             evidence=_build_evidence(retrieved),
             source_documents=_source_documents(retrieved),
             retrieval=retrieval_meta,
             latency=LatencyInfo(
-                embedding_ms=embedding_ms,
                 retrieval_ms=retrieval_ms,
-                generation_ms=gen.latency_ms,
+                extraction_ms=extraction.latency_ms,
                 total_ms=round((time.perf_counter() - started) * 1000, 2),
             ),
-            warnings=gen.warnings,
+            warnings=extraction.warnings,
         )

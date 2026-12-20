@@ -169,13 +169,15 @@ def saved_analysis(analysis_id: UUID, database=Depends(store)):
 @app.get("/api/rag/status")
 def rag_status(rag=Depends(rag_service)):
     return {
-        "configured": bool(settings.gemini_api_key),
-        "embeddings_ready": rag.store.embeddings_ready,
+        "ready": rag.store.ready,
+        "mode": "extractive",
+        "llm_used": False,
+        "requires_api_key": False,
+        "default_strategy": settings.rag_retrieval_strategy,
+        "available_strategies": ["bm25", "tfidf", "hybrid"],
         "available_tickers": rag.store.available_tickers(),
         "index_version": rag.store.index_version,
         "backend": rag.store.backend_name,
-        "embedding_model": rag.store.embedding_model,
-        "generation_model": settings.gemini_model,
         "chunk_count": len(rag.store.chunks),
     }
 

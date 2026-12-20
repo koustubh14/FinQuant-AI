@@ -60,41 +60,44 @@ export interface RAGEvidence {
   excerpt: string;
 }
 
+export type RetrievalStrategy = 'bm25' | 'tfidf' | 'hybrid';
+
 export interface RAGResponse {
-  status: 'answered' | 'insufficient_evidence' | 'no_documents' | 'unconfigured' | 'unavailable';
+  status: 'answered' | 'insufficient_evidence' | 'no_documents' | 'blocked';
+  answer_mode: 'extractive';
   ticker: string;
   answer: string;
-  model: string | null;
+  extracted_passages: string[];
   citations: RAGCitation[];
   evidence: RAGEvidence[];
   source_documents: Array<Record<string, string | number | null>>;
   retrieval: {
+    strategy: RetrievalStrategy;
     backend: string;
-    embedding_model: string;
-    embedding_dimensions: number | null;
     top_k_requested: number;
     chunks_retrieved: number;
     filters_applied: Record<string, string | number>;
     index_version: string | null;
-    embeddings_ready: boolean;
     min_score_threshold: number | null;
+    llm_used: boolean;
   };
   latency: {
-    embedding_ms: number;
     retrieval_ms: number;
-    generation_ms: number;
+    extraction_ms: number;
     total_ms: number;
   };
   warnings: string[];
 }
 
 export interface RAGStatus {
-  configured: boolean;
-  embeddings_ready: boolean;
+  ready: boolean;
+  mode: 'extractive';
+  llm_used: boolean;
+  requires_api_key: boolean;
+  default_strategy: RetrievalStrategy;
+  available_strategies: RetrievalStrategy[];
   available_tickers: string[];
   index_version: string | null;
   backend: string;
-  embedding_model: string;
-  generation_model: string;
   chunk_count: number;
 }

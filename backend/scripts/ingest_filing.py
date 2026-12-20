@@ -1,6 +1,6 @@
-"""CLI to ingest an official SEC filing into FinQuant AI's RAG index.
+"""CLI to ingest an official SEC filing into FinQuant AI's zero-cost RAG chunk index.
 
-Examples:
+Example:
     uv run python backend/scripts/ingest_filing.py \
         --input data/filings/aapl-20260926.htm \
         --ticker AAPL \
@@ -12,9 +12,7 @@ Examples:
         --accession-number 0000320193-26-000026 \
         --source-url https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm \
         --document-title "Apple Inc. Form 10-K (FY2026)" \
-        --max-chunks 50 \
-        --embed \
-        --chroma
+        --max-chunks 50
 """
 
 import argparse
@@ -29,10 +27,9 @@ if str(BACKEND) not in sys.path:
 
 from app.core.config import settings  # noqa: E402
 from app.rag.chunker import chunk_sections  # noqa: E402
-from app.rag.embeddings import GeminiEmbedder  # noqa: E402
 from app.rag.loader import is_priority_section, load_filing  # noqa: E402
 from app.rag.schemas import DocumentChunk  # noqa: E402
-from app.rag.vector_store import ChromaLocalVectorStore, export_bundled_index  # noqa: E402
+from app.rag.vector_store import export_chunk_index  # noqa: E402
 
 
 def _select_diverse_chunks(chunks: list[DocumentChunk], max_chunks: int) -> list[DocumentChunk]:
@@ -43,7 +40,6 @@ def _select_diverse_chunks(chunks: list[DocumentChunk], max_chunks: int) -> list
     priority = [c for c in chunks if is_priority_section(c.section)]
     pool = priority if len(priority) >= min(15, max_chunks) else chunks
 
-    # Group by normalized section so we get balanced coverage across Item 1, 1A, 7, etc.
     by_section: dict[str, list[DocumentChunk]] = {}
     for c in pool:
         key = c.section.lower().split("—")[0].strip()[:30]
@@ -63,7 +59,6 @@ def _select_diverse_chunks(chunks: list[DocumentChunk], max_chunks: int) -> list
             break
         round_idx += 1
 
-    # Restore reading order
     selected.sort(key=lambda c: c.chunk_index)
     return selected
 
@@ -87,23 +82,13 @@ def main() -> None:
         "--max-chunks",
         type=int,
         default=50,
-        help="Maximum chunks to include in the compact Vercel bundle (0 = all).",
+        help="Maximum chunks to include in the compact bundle (0 = all).",
     )
     parser.add_argument(
         "--output",
         type=Path,
         default=settings.rag_index_path,
-        help="Output path for bundled JSON vector index.",
-    )
-    parser.add_argument(
-        "--embed",
-        action="store_true",
-        help="Generate Gemini embeddings (requires GEMINI_API_KEY).",
-    )
-    parser.add_argument(
-        "--chroma",
-        action="store_true",
-        help="Persist chunks and embeddings to local ChromaDB (requires optional chromadb).",
+        help="Output path for bundled JSON chunk index.",
     )
     args = parser.parse_args()
 
@@ -131,42 +116,7 @@ def main() -> None:
         chunk_overlap_tokens=args.chunk_overlap,
     )
     selected = _select_diverse_chunks(all_chunks, args.max_chunks)
-
-    embeddings: list[list[float]] | None = None
-    embedding_dims: int | None = None
-    if args.embed:
-        embedder = GeminiEmbedder(settings)
-        if not embedder.configured:
-            raise SystemExit(
-                "GEMINI_API_KEY is not set. Export GEMINI_API_KEY to run with --embed, "
-                "or omit --embed to export chunks only."
-            )
-        embeddings = embedder.embed_documents(
-            [c.text for c in selected],
-            titles=[f"{c.document_title} — {c.section}" for c in selected],
-        )
-        embedding_dims = len(embeddings[0]) if embeddings else None
-
-    if args.chroma:
-        if embeddings is None:
-            raise SystemExit("--chroma requires --embed so real Gemini vectors are stored.")
-        chroma = ChromaLocalVectorStore(
-            settings.rag_chroma_dir,
-            embedding_model=settings.gemini_embedding_model,
-        )
-        existing = chroma.existing_chunk_ids([c.chunk_id for c in selected])
-        new_pairs = [(c, v) for c, v in zip(selected, embeddings) if c.chunk_id not in existing]
-        if new_pairs:
-            chroma.upsert_chunks([p[0] for p in new_pairs], [p[1] for p in new_pairs])
-
-    doc = export_bundled_index(
-        args.output,
-        filing,
-        selected,
-        embedding_model=settings.gemini_embedding_model,
-        embedding_dimensions=embedding_dims,
-        embeddings=embeddings,
-    )
+    doc = export_chunk_index(args.output, filing, selected)
 
     section_counts: dict[str, int] = {}
     for c in selected:
@@ -176,6 +126,7 @@ def main() -> None:
         json.dumps(
             {
                 "status": "ok",
+                "schema_version": doc.schema_version,
                 "ticker": filing.ticker,
                 "fiscal_year": filing.fiscal_year,
                 "filing_date": filing.filing_date,
@@ -183,10 +134,7 @@ def main() -> None:
                 "sections_extracted": len(sections),
                 "total_chunks_generated": len(all_chunks),
                 "chunks_bundled": len(selected),
-                "embeddings_present": doc.embeddings_present,
-                "embedding_model": doc.embedding_model,
-                "embedding_dimensions": doc.embedding_dimensions,
-                "output_path": str(args.output),
+                "output_path": args.output.name,
                 "output_bytes": args.output.stat().st_size,
                 "bundled_sections": section_counts,
             },

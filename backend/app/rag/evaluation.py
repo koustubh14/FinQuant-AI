@@ -1,4 +1,4 @@
-"""Deterministic retrieval evaluation metrics and optional RAGAS integration."""
+"""Deterministic retrieval evaluation metrics (zero LLM judge dependencies)."""
 
 import json
 import math
@@ -104,42 +104,4 @@ def citation_precision(cited_ids: list[str], retrieved_ids: list[str]) -> float 
 
 
 def is_abstention_status(status: str) -> bool:
-    return status in {"insufficient_evidence", "no_documents"}
-
-
-def run_ragas_optional(
-    samples: list[dict[str, Any]],
-    *,
-    gemini_api_key: str,
-) -> dict[str, Any]:
-    """Optionally evaluate generation samples using RAGAS when installed and keyed.
-
-    Always returns an honest status; never fabricates LLM-as-judge scores.
-    Note: LLM-as-judge metrics are estimates and should be manually reviewed.
-    """
-    if not gemini_api_key:
-        return {
-            "status": "skipped_no_api_key",
-            "note": "RAGAS LLM-as-judge evaluation was not run because GEMINI_API_KEY is missing.",
-            "scores": None,
-        }
-    try:
-        import ragas  # noqa: F401
-    except ImportError:
-        return {
-            "status": "skipped_dependency_missing",
-            "note": (
-                "RAGAS is an optional evaluation dependency and is not installed. "
-                "Install with: uv sync --group eval"
-            ),
-            "scores": None,
-        }
-    return {
-        "status": "ready_manual_run",
-        "note": (
-            f"RAGAS is installed and {len(samples)} samples are prepared. "
-            "Configure an LLM judge wrapper in scripts/evaluate_rag.py to execute paid judge calls. "
-            "LLM-as-judge scores are estimates and should be manually reviewed."
-        ),
-        "scores": None,
-    }
+    return status in {"insufficient_evidence", "no_documents", "blocked"}

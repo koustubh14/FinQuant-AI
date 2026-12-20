@@ -1,6 +1,8 @@
 """Financial RAG subsystem for FinQuant AI.
 
-Provides document ingestion, semantic chunking, Gemini embeddings, vector retrieval,
-grounded generation with verifiable citations, and retrieval/generation evaluation.
-Kept strictly separate from quantitative Python calculations and recommendations.
+Provides deterministic, zero-cost document ingestion, section-aware chunking,
+BM25 / TF-IDF / Hybrid lexical retrieval with metadata filtering, extractive
+evidence-based answering with verified citations, and retrieval evaluation.
+
+Uses zero external LLMs, zero API keys, and zero embedding inference services.
 """

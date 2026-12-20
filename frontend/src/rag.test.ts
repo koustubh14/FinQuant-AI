@@ -2,27 +2,27 @@ import { describe, expect, it, vi } from 'vitest'
 import { askRag } from './services/api'
 
 describe('RAG API client', () => {
-  it('posts ticker and question to /api/rag/ask and returns structured response', async () => {
+  it('posts ticker, question, and strategy to /api/rag/ask', async () => {
     const payload = {
-      status: 'unconfigured',
+      status: 'answered',
+      answer_mode: 'extractive',
       ticker: 'AAPL',
-      answer: 'GEMINI_API_KEY is not configured.',
-      model: null,
+      answer: 'Evidence-extracted passages from official SEC filings.',
+      extracted_passages: ['Sample excerpt.'],
       citations: [],
       evidence: [],
       source_documents: [],
       retrieval: {
-        backend: 'bundled-numpy-index',
-        embedding_model: 'gemini-embedding-001',
-        embedding_dimensions: null,
+        strategy: 'hybrid',
+        backend: 'local-lexical-index',
         top_k_requested: 5,
-        chunks_retrieved: 0,
+        chunks_retrieved: 1,
         filters_applied: { ticker: 'AAPL' },
         index_version: 'AAPL-2026-test',
-        embeddings_ready: false,
-        min_score_threshold: 0.25,
+        min_score_threshold: 0.08,
+        llm_used: false,
       },
-      latency: { embedding_ms: 0, retrieval_ms: 0, generation_ms: 0, total_ms: 1.2 },
+      latency: { retrieval_ms: 1.1, extraction_ms: 0.3, total_ms: 1.4 },
       warnings: [],
     }
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
@@ -31,21 +31,22 @@ describe('RAG API client', () => {
         headers: { 'Content-Type': 'application/json' },
       }),
     )
-    const result = await askRag('AAPL', 'What are risks?', 5)
+    const result = await askRag('AAPL', 'What are risks?', 5, 'hybrid')
     expect(fetchSpy).toHaveBeenCalledTimes(1)
-    expect(result.status).toBe('unconfigured')
+    expect(result.answer_mode).toBe('extractive')
+    expect(result.retrieval.llm_used).toBe(false)
     expect(result.ticker).toBe('AAPL')
     fetchSpy.mockRestore()
   })
 
-  it('surfaces backend error messages cleanly', async () => {
+  it('surfaces backend validation error messages cleanly', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
       new Response(JSON.stringify({ detail: [{ msg: 'Question too short' }] }), {
         status: 422,
         headers: { 'Content-Type': 'application/json' },
       }),
     )
-    await expect(askRag('AAPL', 'hi', 5)).rejects.toThrow('Question too short')
+    await expect(askRag('AAPL', 'hi', 5, 'bm25')).rejects.toThrow('Question too short')
     fetchSpy.mockRestore()
   })
 })

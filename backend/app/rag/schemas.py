@@ -1,8 +1,10 @@
-"""Pydantic schemas for the FinQuant AI Financial RAG subsystem."""
+"""Pydantic schemas for the zero-cost FinQuant AI Financial RAG subsystem."""
 
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+RetrievalStrategy = Literal["bm25", "tfidf", "hybrid"]
 
 
 class FilingMetadata(BaseModel):
@@ -17,7 +19,7 @@ class FilingMetadata(BaseModel):
     source_url: str = Field(min_length=8, max_length=500)
     document_title: str = Field(min_length=1, max_length=240)
     document_hash: str = Field(min_length=16, max_length=128)
-    schema_version: str = "1.0"
+    schema_version: str = "2.0"
 
     @field_validator("ticker")
     @classmethod
@@ -52,7 +54,7 @@ class DocumentChunk(BaseModel):
     token_estimate: int = Field(ge=1)
     is_table: bool = False
     text: str
-    schema_version: str = "1.0"
+    schema_version: str = "2.0"
 
     @field_validator("ticker")
     @classmethod
@@ -62,7 +64,7 @@ class DocumentChunk(BaseModel):
 
 class RetrievedChunk(BaseModel):
     chunk: DocumentChunk
-    score: float = Field(ge=-1.0, le=1.0)
+    score: float = Field(ge=0.0)
     rank: int = Field(ge=1)
 
 
@@ -93,21 +95,19 @@ class EvidenceItem(BaseModel):
 
 
 class RetrievalMetadata(BaseModel):
-    backend: str
-    embedding_model: str
-    embedding_dimensions: int | None = None
+    strategy: RetrievalStrategy
+    backend: str = "local-lexical-index"
     top_k_requested: int
     chunks_retrieved: int
     filters_applied: dict[str, str | int]
     index_version: str | None = None
-    embeddings_ready: bool = False
     min_score_threshold: float | None = None
+    llm_used: bool = False
 
 
 class LatencyInfo(BaseModel):
-    embedding_ms: float = 0.0
     retrieval_ms: float = 0.0
-    generation_ms: float = 0.0
+    extraction_ms: float = 0.0
     total_ms: float = 0.0
 
 
@@ -119,6 +119,7 @@ class RAGAskRequest(BaseModel):
     fiscal_year: int | None = Field(default=None, ge=1990, le=2100)
     document_type: str | None = Field(default=None, max_length=32)
     top_k: int = Field(default=5, ge=1, le=12)
+    strategy: RetrievalStrategy | None = None
 
     @field_validator("ticker")
     @classmethod
@@ -142,12 +143,12 @@ class RAGAskResponse(BaseModel):
         "answered",
         "insufficient_evidence",
         "no_documents",
-        "unconfigured",
-        "unavailable",
+        "blocked",
     ]
+    answer_mode: Literal["extractive"] = "extractive"
     ticker: str
     answer: str
-    model: str | None = None
+    extracted_passages: list[str] = Field(default_factory=list)
     citations: list[Citation] = Field(default_factory=list)
     evidence: list[EvidenceItem] = Field(default_factory=list)
     source_documents: list[dict[str, str | int | None]] = Field(default_factory=list)
@@ -157,12 +158,8 @@ class RAGAskResponse(BaseModel):
 
 
 class RAGIndexDocument(BaseModel):
-    schema_version: str = "1.0"
+    schema_version: str = "2.0"
     index_version: str
     created_at: str
-    embedding_model: str
-    embedding_dimensions: int | None = None
-    embeddings_present: bool = False
     filing: FilingMetadata
     chunks: list[DocumentChunk]
-    embeddings: list[list[float]] = Field(default_factory=list)
