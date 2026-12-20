@@ -1,0 +1,3283 @@
+{
+  "generated_at": "2026-12-20T20:12:55.741456+00:00",
+  "phase": "phase-3.1-forecast-validation",
+  "calendar_version": "nse-cal-2024-2027-v1",
+  "zero_cost_compliant": true,
+  "llm_used": false,
+  "elapsed_seconds": 137.4,
+  "results": [
+    {
+      "ticker": "RELIANCE",
+      "source_symbol": "RELIANCE.NS",
+      "target": "adjusted_price",
+      "horizon": 1,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [
+        "Corporate action context: Jio Financial Services demerger effective 2023-07-20; Yahoo Finance retroactively adjusts historical prices."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.8583,
+          "coverage_80_ci_95": [
+            0.7848,
+            0.9096
+          ],
+          "coverage_95": 0.9667,
+          "coverage_95_ci_95": [
+            0.9174,
+            0.987
+          ],
+          "avg_width_80": 45.3276,
+          "avg_width_95": 69.321235,
+          "interval_score_80": 61.726132,
+          "interval_score_95": 91.670898,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.7429,
+          "coverage_80_ci_95": [
+            0.6517,
+            0.8168
+          ],
+          "coverage_95": 0.8952,
+          "coverage_95_ci_95": [
+            0.8221,
+            0.9405
+          ],
+          "avg_width_80": 34.196904,
+          "avg_width_95": 54.34528,
+          "interval_score_80": 64.713267,
+          "interval_score_95": 108.050913,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.7619,
+          "coverage_80_ci_95": [
+            0.6721,
+            0.8332
+          ],
+          "coverage_95": 0.9143,
+          "coverage_95_ci_95": [
+            0.8451,
+            0.9543
+          ],
+          "avg_width_80": 36.392952,
+          "avg_width_95": 63.663688,
+          "interval_score_80": 63.973263,
+          "interval_score_95": 99.355652,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 17.097631
+    },
+    {
+      "ticker": "RELIANCE",
+      "source_symbol": "RELIANCE.NS",
+      "target": "adjusted_price",
+      "horizon": 5,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [
+        "Corporate action context: Jio Financial Services demerger effective 2023-07-20; Yahoo Finance retroactively adjusts historical prices."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.8083,
+          "coverage_80_ci_95": [
+            0.7288,
+            0.8688
+          ],
+          "coverage_95": 0.9333,
+          "coverage_95_ci_95": [
+            0.8739,
+            0.9658
+          ],
+          "avg_width_80": 101.355594,
+          "avg_width_95": 155.006994,
+          "interval_score_80": 144.108649,
+          "interval_score_95": 209.683818,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.7524,
+          "coverage_80_ci_95": [
+            0.6619,
+            0.8251
+          ],
+          "coverage_95": 0.9048,
+          "coverage_95_ci_95": [
+            0.8335,
+            0.9474
+          ],
+          "avg_width_80": 91.745424,
+          "avg_width_95": 134.3527,
+          "interval_score_80": 150.409019,
+          "interval_score_95": 230.85299,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.7619,
+          "coverage_80_ci_95": [
+            0.6721,
+            0.8332
+          ],
+          "coverage_95": 0.9143,
+          "coverage_95_ci_95": [
+            0.8451,
+            0.9543
+          ],
+          "avg_width_80": 95.158815,
+          "avg_width_95": 159.676519,
+          "interval_score_80": 146.970007,
+          "interval_score_95": 220.159406,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 41.050796
+    },
+    {
+      "ticker": "RELIANCE",
+      "source_symbol": "RELIANCE.NS",
+      "target": "adjusted_price",
+      "horizon": 20,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [
+        "Corporate action context: Jio Financial Services demerger effective 2023-07-20; Yahoo Finance retroactively adjusts historical prices."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.85,
+          "coverage_80_ci_95": [
+            0.7753,
+            0.903
+          ],
+          "coverage_95": 0.9667,
+          "coverage_95_ci_95": [
+            0.9174,
+            0.987
+          ],
+          "avg_width_80": 202.711188,
+          "avg_width_95": 310.013989,
+          "interval_score_80": 261.374337,
+          "interval_score_95": 355.25974,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.7619,
+          "coverage_80_ci_95": [
+            0.6721,
+            0.8332
+          ],
+          "coverage_95": 0.8667,
+          "coverage_95_ci_95": [
+            0.7886,
+            0.9189
+          ],
+          "avg_width_80": 156.630663,
+          "avg_width_95": 229.529647,
+          "interval_score_80": 265.710849,
+          "interval_score_95": 395.099818,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.7714,
+          "coverage_80_ci_95": [
+            0.6824,
+            0.8413
+          ],
+          "coverage_95": 0.9238,
+          "coverage_95_ci_95": [
+            0.8568,
+            0.9609
+          ],
+          "avg_width_80": 167.143371,
+          "avg_width_95": 265.987939,
+          "interval_score_80": 263.843392,
+          "interval_score_95": 362.645027,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 70.173319
+    },
+    {
+      "ticker": "RELIANCE",
+      "source_symbol": "RELIANCE.NS",
+      "target": "adjusted_price",
+      "horizon": 60,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [
+        "Corporate action context: Jio Financial Services demerger effective 2023-07-20; Yahoo Finance retroactively adjusts historical prices."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.8333,
+          "coverage_80_ci_95": [
+            0.7565,
+            0.8894
+          ],
+          "coverage_95": 0.9583,
+          "coverage_95_ci_95": [
+            0.9062,
+            0.9821
+          ],
+          "avg_width_80": 351.106076,
+          "avg_width_95": 536.959979,
+          "interval_score_80": 442.458902,
+          "interval_score_95": 608.58221,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.7333,
+          "coverage_80_ci_95": [
+            0.6416,
+            0.8086
+          ],
+          "coverage_95": 0.8762,
+          "coverage_95_ci_95": [
+            0.7996,
+            0.9262
+          ],
+          "avg_width_80": 303.973932,
+          "avg_width_95": 430.929481,
+          "interval_score_80": 463.502011,
+          "interval_score_95": 684.127966,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.7429,
+          "coverage_80_ci_95": [
+            0.6517,
+            0.8168
+          ],
+          "coverage_95": 0.9333,
+          "coverage_95_ci_95": [
+            0.8687,
+            0.9673
+          ],
+          "avg_width_80": 313.375524,
+          "avg_width_95": 501.870027,
+          "interval_score_80": 450.126303,
+          "interval_score_95": 616.016464,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 125.649928
+    },
+    {
+      "ticker": "RELIANCE",
+      "source_symbol": "RELIANCE.NS",
+      "target": "log_return",
+      "horizon": 5,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "historical_mean",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [
+        "Corporate action context: Jio Financial Services demerger effective 2023-07-20; Yahoo Finance retroactively adjusts historical prices."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.9917,
+          "coverage_80_ci_95": [
+            0.9543,
+            0.9985
+          ],
+          "coverage_95": 0.9917,
+          "coverage_95_ci_95": [
+            0.9543,
+            0.9985
+          ],
+          "avg_width_80": 0.084839,
+          "avg_width_95": 0.129748,
+          "interval_score_80": 0.088017,
+          "interval_score_95": 0.135361,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.7714,
+          "coverage_80_ci_95": [
+            0.6824,
+            0.8413
+          ],
+          "coverage_95": 0.9429,
+          "coverage_95_ci_95": [
+            0.8809,
+            0.9736
+          ],
+          "avg_width_80": 0.026117,
+          "avg_width_95": 0.040612,
+          "interval_score_80": 0.04529,
+          "interval_score_95": 0.078919,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.8381,
+          "coverage_80_ci_95": [
+            0.7559,
+            0.8964
+          ],
+          "coverage_95": 0.9714,
+          "coverage_95_ci_95": [
+            0.9193,
+            0.9902
+          ],
+          "avg_width_80": 0.029364,
+          "avg_width_95": 0.054913,
+          "interval_score_80": 0.044601,
+          "interval_score_95": 0.080606,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 0.012997
+    },
+    {
+      "ticker": "RELIANCE",
+      "source_symbol": "RELIANCE.NS",
+      "target": "volatility",
+      "horizon": 5,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "OUTPERFORMS_BASELINE",
+      "baseline_model": "hist_vol_baseline",
+      "winners": [
+        "naive_random_walk",
+        "ewma_vol",
+        "ar_bic"
+      ],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [
+        "Corporate action context: Jio Financial Services demerger effective 2023-07-20; Yahoo Finance retroactively adjusts historical prices."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.9667,
+          "coverage_80_ci_95": [
+            0.9174,
+            0.987
+          ],
+          "coverage_95": 0.9917,
+          "coverage_95_ci_95": [
+            0.9543,
+            0.9985
+          ],
+          "avg_width_80": 0.267029,
+          "avg_width_95": 0.387955,
+          "interval_score_80": 0.281401,
+          "interval_score_95": 0.396016,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.7048,
+          "coverage_80_ci_95": [
+            0.6115,
+            0.7835
+          ],
+          "coverage_95": 0.8667,
+          "coverage_95_ci_95": [
+            0.7886,
+            0.9189
+          ],
+          "avg_width_80": 0.111587,
+          "avg_width_95": 0.200432,
+          "interval_score_80": 0.22699,
+          "interval_score_95": 0.420508,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.7333,
+          "coverage_80_ci_95": [
+            0.6416,
+            0.8086
+          ],
+          "coverage_95": 0.9333,
+          "coverage_95_ci_95": [
+            0.8687,
+            0.9673
+          ],
+          "avg_width_80": 0.117934,
+          "avg_width_95": 0.258287,
+          "interval_score_80": 0.217622,
+          "interval_score_95": 0.364209,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 0.054433
+    },
+    {
+      "ticker": "HDFCBANK",
+      "source_symbol": "HDFCBANK.NS",
+      "target": "adjusted_price",
+      "horizon": 1,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [
+        "Corporate action context: HDFC Ltd amalgamation effective 2023-07-01; pre- and post-merger fundamentals differ materially."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.875,
+          "coverage_80_ci_95": [
+            0.804,
+            0.9228
+          ],
+          "coverage_95": 0.9583,
+          "coverage_95_ci_95": [
+            0.9062,
+            0.9821
+          ],
+          "avg_width_80": 26.409236,
+          "avg_width_95": 40.388656,
+          "interval_score_80": 33.73528,
+          "interval_score_95": 47.001637,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.6571,
+          "coverage_80_ci_95": [
+            0.5622,
+            0.7409
+          ],
+          "coverage_95": 0.8571,
+          "coverage_95_ci_95": [
+            0.7776,
+            0.9115
+          ],
+          "avg_width_80": 14.954702,
+          "avg_width_95": 25.749517,
+          "interval_score_80": 34.79196,
+          "interval_score_95": 56.431949,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.6857,
+          "coverage_80_ci_95": [
+            0.5917,
+            0.7666
+          ],
+          "coverage_95": 0.8952,
+          "coverage_95_ci_95": [
+            0.8221,
+            0.9405
+          ],
+          "avg_width_80": 15.824752,
+          "avg_width_95": 30.652141,
+          "interval_score_80": 34.13048,
+          "interval_score_95": 47.839083,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 8.631259
+    },
+    {
+      "ticker": "HDFCBANK",
+      "source_symbol": "HDFCBANK.NS",
+      "target": "adjusted_price",
+      "horizon": 5,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [
+        "Corporate action context: HDFC Ltd amalgamation effective 2023-07-01; pre- and post-merger fundamentals differ materially."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.8417,
+          "coverage_80_ci_95": [
+            0.7659,
+            0.8962
+          ],
+          "coverage_95": 0.95,
+          "coverage_95_ci_95": [
+            0.8952,
+            0.9769
+          ],
+          "avg_width_80": 59.052846,
+          "avg_width_95": 90.311781,
+          "interval_score_80": 80.374711,
+          "interval_score_95": 113.662426,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.6857,
+          "coverage_80_ci_95": [
+            0.5917,
+            0.7666
+          ],
+          "coverage_95": 0.8762,
+          "coverage_95_ci_95": [
+            0.7996,
+            0.9262
+          ],
+          "avg_width_80": 45.695271,
+          "avg_width_95": 73.790861,
+          "interval_score_80": 86.795051,
+          "interval_score_95": 137.402138,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.7238,
+          "coverage_80_ci_95": [
+            0.6315,
+            0.8003
+          ],
+          "coverage_95": 0.9238,
+          "coverage_95_ci_95": [
+            0.8568,
+            0.9609
+          ],
+          "avg_width_80": 48.28953,
+          "avg_width_95": 85.313151,
+          "interval_score_80": 84.036722,
+          "interval_score_95": 121.733701,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 22.110442
+    },
+    {
+      "ticker": "HDFCBANK",
+      "source_symbol": "HDFCBANK.NS",
+      "target": "adjusted_price",
+      "horizon": 20,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [
+        "Corporate action context: HDFC Ltd amalgamation effective 2023-07-01; pre- and post-merger fundamentals differ materially."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.85,
+          "coverage_80_ci_95": [
+            0.7753,
+            0.903
+          ],
+          "coverage_95": 0.9417,
+          "coverage_95_ci_95": [
+            0.8845,
+            0.9715
+          ],
+          "avg_width_80": 118.105693,
+          "avg_width_95": 180.623562,
+          "interval_score_80": 160.56764,
+          "interval_score_95": 235.91252,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.7048,
+          "coverage_80_ci_95": [
+            0.6115,
+            0.7835
+          ],
+          "coverage_95": 0.8762,
+          "coverage_95_ci_95": [
+            0.7996,
+            0.9262
+          ],
+          "avg_width_80": 90.74199,
+          "avg_width_95": 151.857838,
+          "interval_score_80": 169.616409,
+          "interval_score_95": 251.697594,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.7619,
+          "coverage_80_ci_95": [
+            0.6721,
+            0.8332
+          ],
+          "coverage_95": 0.9238,
+          "coverage_95_ci_95": [
+            0.8568,
+            0.9609
+          ],
+          "avg_width_80": 101.60377,
+          "avg_width_95": 175.264122,
+          "interval_score_80": 164.195492,
+          "interval_score_95": 249.077366,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 42.82339
+    },
+    {
+      "ticker": "HDFCBANK",
+      "source_symbol": "HDFCBANK.NS",
+      "target": "adjusted_price",
+      "horizon": 60,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [
+        "Corporate action context: HDFC Ltd amalgamation effective 2023-07-01; pre- and post-merger fundamentals differ materially."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.8583,
+          "coverage_80_ci_95": [
+            0.7848,
+            0.9096
+          ],
+          "coverage_95": 0.9667,
+          "coverage_95_ci_95": [
+            0.9174,
+            0.987
+          ],
+          "avg_width_80": 204.56506,
+          "avg_width_95": 312.849187,
+          "interval_score_80": 260.574875,
+          "interval_score_95": 370.555419,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.6381,
+          "coverage_80_ci_95": [
+            0.5428,
+            0.7236
+          ],
+          "coverage_95": 0.8,
+          "coverage_95_ci_95": [
+            0.7135,
+            0.8653
+          ],
+          "avg_width_80": 134.862953,
+          "avg_width_95": 194.881305,
+          "interval_score_80": 275.49246,
+          "interval_score_95": 419.487019,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.7238,
+          "coverage_80_ci_95": [
+            0.6315,
+            0.8003
+          ],
+          "coverage_95": 0.8571,
+          "coverage_95_ci_95": [
+            0.7776,
+            0.9115
+          ],
+          "avg_width_80": 149.784387,
+          "avg_width_95": 219.387352,
+          "interval_score_80": 263.172268,
+          "interval_score_95": 377.480219,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 69.62419
+    },
+    {
+      "ticker": "HDFCBANK",
+      "source_symbol": "HDFCBANK.NS",
+      "target": "log_return",
+      "horizon": 5,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "historical_mean",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [
+        "Corporate action context: HDFC Ltd amalgamation effective 2023-07-01; pre- and post-merger fundamentals differ materially."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.9833,
+          "coverage_80_ci_95": [
+            0.9413,
+            0.9954
+          ],
+          "coverage_95": 1.0,
+          "coverage_95_ci_95": [
+            0.969,
+            1.0
+          ],
+          "avg_width_80": 0.081127,
+          "avg_width_95": 0.12407,
+          "interval_score_80": 0.083633,
+          "interval_score_95": 0.12407,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.781,
+          "coverage_80_ci_95": [
+            0.6927,
+            0.8494
+          ],
+          "coverage_95": 0.9524,
+          "coverage_95_ci_95": [
+            0.8933,
+            0.9795
+          ],
+          "avg_width_80": 0.027833,
+          "avg_width_95": 0.045406,
+          "interval_score_80": 0.047693,
+          "interval_score_95": 0.079698,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.8381,
+          "coverage_80_ci_95": [
+            0.7559,
+            0.8964
+          ],
+          "coverage_95": 0.9619,
+          "coverage_95_ci_95": [
+            0.9061,
+            0.9851
+          ],
+          "avg_width_80": 0.03121,
+          "avg_width_95": 0.057548,
+          "interval_score_80": 0.046883,
+          "interval_score_95": 0.081686,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 0.013027
+    },
+    {
+      "ticker": "HDFCBANK",
+      "source_symbol": "HDFCBANK.NS",
+      "target": "volatility",
+      "horizon": 5,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "OUTPERFORMS_BASELINE",
+      "baseline_model": "hist_vol_baseline",
+      "winners": [
+        "naive_random_walk",
+        "ewma_vol",
+        "ar_bic"
+      ],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [
+        "Corporate action context: HDFC Ltd amalgamation effective 2023-07-01; pre- and post-merger fundamentals differ materially."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.975,
+          "coverage_80_ci_95": [
+            0.9291,
+            0.9915
+          ],
+          "coverage_95": 1.0,
+          "coverage_95_ci_95": [
+            0.969,
+            1.0
+          ],
+          "avg_width_80": 0.302386,
+          "avg_width_95": 0.414011,
+          "interval_score_80": 0.31533,
+          "interval_score_95": 0.414011,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.7905,
+          "coverage_80_ci_95": [
+            0.7031,
+            0.8574
+          ],
+          "coverage_95": 0.8762,
+          "coverage_95_ci_95": [
+            0.7996,
+            0.9262
+          ],
+          "avg_width_80": 0.132343,
+          "avg_width_95": 0.236316,
+          "interval_score_80": 0.251433,
+          "interval_score_95": 0.414062,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.8,
+          "coverage_80_ci_95": [
+            0.7135,
+            0.8653
+          ],
+          "coverage_95": 0.9143,
+          "coverage_95_ci_95": [
+            0.8451,
+            0.9543
+          ],
+          "avg_width_80": 0.144044,
+          "avg_width_95": 0.262387,
+          "interval_score_80": 0.24255,
+          "interval_score_95": 0.363215,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 0.06023
+    },
+    {
+      "ticker": "INFY",
+      "source_symbol": "INFY.NS",
+      "target": "adjusted_price",
+      "horizon": 1,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.8833,
+          "coverage_80_ci_95": [
+            0.8137,
+            0.9292
+          ],
+          "coverage_95": 0.9417,
+          "coverage_95_ci_95": [
+            0.8845,
+            0.9715
+          ],
+          "avg_width_80": 57.597278,
+          "avg_width_95": 88.085724,
+          "interval_score_80": 81.179599,
+          "interval_score_95": 138.449311,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.7238,
+          "coverage_80_ci_95": [
+            0.6315,
+            0.8003
+          ],
+          "coverage_95": 0.9048,
+          "coverage_95_ci_95": [
+            0.8335,
+            0.9474
+          ],
+          "avg_width_80": 36.370167,
+          "avg_width_95": 75.046607,
+          "interval_score_80": 83.101958,
+          "interval_score_95": 142.064829,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.7238,
+          "coverage_80_ci_95": [
+            0.6315,
+            0.8003
+          ],
+          "coverage_95": 0.9429,
+          "coverage_95_ci_95": [
+            0.8809,
+            0.9736
+          ],
+          "avg_width_80": 38.951251,
+          "avg_width_95": 94.39245,
+          "interval_score_80": 81.709412,
+          "interval_score_95": 146.953509,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 21.526601
+    },
+    {
+      "ticker": "INFY",
+      "source_symbol": "INFY.NS",
+      "target": "adjusted_price",
+      "horizon": 5,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.8083,
+          "coverage_80_ci_95": [
+            0.7288,
+            0.8688
+          ],
+          "coverage_95": 0.9333,
+          "coverage_95_ci_95": [
+            0.8739,
+            0.9658
+          ],
+          "avg_width_80": 128.791428,
+          "avg_width_95": 196.965667,
+          "interval_score_80": 179.866818,
+          "interval_score_95": 255.210223,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.7619,
+          "coverage_80_ci_95": [
+            0.6721,
+            0.8332
+          ],
+          "coverage_95": 0.9048,
+          "coverage_95_ci_95": [
+            0.8335,
+            0.9474
+          ],
+          "avg_width_80": 109.49151,
+          "avg_width_95": 179.473436,
+          "interval_score_80": 187.822194,
+          "interval_score_95": 284.822451,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.7619,
+          "coverage_80_ci_95": [
+            0.6721,
+            0.8332
+          ],
+          "coverage_95": 0.9524,
+          "coverage_95_ci_95": [
+            0.8933,
+            0.9795
+          ],
+          "avg_width_80": 116.254246,
+          "avg_width_95": 226.223705,
+          "interval_score_80": 184.918901,
+          "interval_score_95": 271.927016,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 50.132185
+    },
+    {
+      "ticker": "INFY",
+      "source_symbol": "INFY.NS",
+      "target": "adjusted_price",
+      "horizon": 20,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.8,
+          "coverage_80_ci_95": [
+            0.7196,
+            0.8618
+          ],
+          "coverage_95": 0.9583,
+          "coverage_95_ci_95": [
+            0.9062,
+            0.9821
+          ],
+          "avg_width_80": 257.582856,
+          "avg_width_95": 393.931334,
+          "interval_score_80": 360.406511,
+          "interval_score_95": 515.723394,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.7143,
+          "coverage_80_ci_95": [
+            0.6215,
+            0.7919
+          ],
+          "coverage_95": 0.8857,
+          "coverage_95_ci_95": [
+            0.8108,
+            0.9334
+          ],
+          "avg_width_80": 229.12563,
+          "avg_width_95": 314.449,
+          "interval_score_80": 370.242884,
+          "interval_score_95": 560.858489,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.7619,
+          "coverage_80_ci_95": [
+            0.6721,
+            0.8332
+          ],
+          "coverage_95": 0.9333,
+          "coverage_95_ci_95": [
+            0.8687,
+            0.9673
+          ],
+          "avg_width_80": 252.815904,
+          "avg_width_95": 342.914535,
+          "interval_score_80": 372.832831,
+          "interval_score_95": 531.307903,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 103.473725
+    },
+    {
+      "ticker": "INFY",
+      "source_symbol": "INFY.NS",
+      "target": "adjusted_price",
+      "horizon": 60,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.7333,
+          "coverage_80_ci_95": [
+            0.6479,
+            0.8043
+          ],
+          "coverage_95": 0.9083,
+          "coverage_95_ci_95": [
+            0.8433,
+            0.948
+          ],
+          "avg_width_80": 446.146594,
+          "avg_width_95": 682.309085,
+          "interval_score_80": 715.770654,
+          "interval_score_95": 995.008767,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.6571,
+          "coverage_80_ci_95": [
+            0.5622,
+            0.7409
+          ],
+          "coverage_95": 0.8286,
+          "coverage_95_ci_95": [
+            0.7452,
+            0.8887
+          ],
+          "avg_width_80": 440.716943,
+          "avg_width_95": 636.24258,
+          "interval_score_80": 762.569506,
+          "interval_score_95": 1131.856751,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.7143,
+          "coverage_80_ci_95": [
+            0.6215,
+            0.7919
+          ],
+          "coverage_95": 0.9143,
+          "coverage_95_ci_95": [
+            0.8451,
+            0.9543
+          ],
+          "avg_width_80": 471.397249,
+          "avg_width_95": 715.568348,
+          "interval_score_80": 737.325193,
+          "interval_score_95": 934.852806,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 192.811508
+    },
+    {
+      "ticker": "INFY",
+      "source_symbol": "INFY.NS",
+      "target": "log_return",
+      "horizon": 5,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "historical_mean",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.9833,
+          "coverage_80_ci_95": [
+            0.9413,
+            0.9954
+          ],
+          "coverage_95": 0.9917,
+          "coverage_95_ci_95": [
+            0.9543,
+            0.9985
+          ],
+          "avg_width_80": 0.093219,
+          "avg_width_95": 0.142563,
+          "interval_score_80": 0.096143,
+          "interval_score_95": 0.144911,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.8,
+          "coverage_80_ci_95": [
+            0.7135,
+            0.8653
+          ],
+          "coverage_95": 0.8952,
+          "coverage_95_ci_95": [
+            0.8221,
+            0.9405
+          ],
+          "avg_width_80": 0.028114,
+          "avg_width_95": 0.049793,
+          "interval_score_80": 0.056265,
+          "interval_score_95": 0.11091,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.819,
+          "coverage_80_ci_95": [
+            0.7346,
+            0.881
+          ],
+          "coverage_95": 0.9429,
+          "coverage_95_ci_95": [
+            0.8809,
+            0.9736
+          ],
+          "avg_width_80": 0.029187,
+          "avg_width_95": 0.073021,
+          "interval_score_80": 0.055731,
+          "interval_score_95": 0.107946,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 0.015165
+    },
+    {
+      "ticker": "INFY",
+      "source_symbol": "INFY.NS",
+      "target": "volatility",
+      "horizon": 5,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "OUTPERFORMS_BASELINE",
+      "baseline_model": "hist_vol_baseline",
+      "winners": [
+        "naive_random_walk",
+        "ewma_vol",
+        "ar_bic"
+      ],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.9583,
+          "coverage_80_ci_95": [
+            0.9062,
+            0.9821
+          ],
+          "coverage_95": 0.9833,
+          "coverage_95_ci_95": [
+            0.9413,
+            0.9954
+          ],
+          "avg_width_80": 0.321174,
+          "avg_width_95": 0.459676,
+          "interval_score_80": 0.347714,
+          "interval_score_95": 0.487682,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.8,
+          "coverage_80_ci_95": [
+            0.7135,
+            0.8653
+          ],
+          "coverage_95": 0.9524,
+          "coverage_95_ci_95": [
+            0.8933,
+            0.9795
+          ],
+          "avg_width_80": 0.161598,
+          "avg_width_95": 0.330701,
+          "interval_score_80": 0.304527,
+          "interval_score_95": 0.492917,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.8095,
+          "coverage_80_ci_95": [
+            0.724,
+            0.8732
+          ],
+          "coverage_95": 0.9714,
+          "coverage_95_ci_95": [
+            0.9193,
+            0.9902
+          ],
+          "avg_width_80": 0.183624,
+          "avg_width_95": 0.384202,
+          "interval_score_80": 0.299806,
+          "interval_score_95": 0.442983,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 0.072388
+    },
+    {
+      "ticker": "TCS",
+      "source_symbol": "TCS.NS",
+      "target": "adjusted_price",
+      "horizon": 1,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.8833,
+          "coverage_80_ci_95": [
+            0.8137,
+            0.9292
+          ],
+          "coverage_95": 0.9583,
+          "coverage_95_ci_95": [
+            0.9062,
+            0.9821
+          ],
+          "avg_width_80": 108.536377,
+          "avg_width_95": 165.988842,
+          "interval_score_80": 153.481952,
+          "interval_score_95": 273.400708,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.7714,
+          "coverage_80_ci_95": [
+            0.6824,
+            0.8413
+          ],
+          "coverage_95": 0.8952,
+          "coverage_95_ci_95": [
+            0.8221,
+            0.9405
+          ],
+          "avg_width_80": 75.480906,
+          "avg_width_95": 140.299519,
+          "interval_score_80": 156.491072,
+          "interval_score_95": 309.555799,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.7619,
+          "coverage_80_ci_95": [
+            0.6721,
+            0.8332
+          ],
+          "coverage_95": 0.9333,
+          "coverage_95_ci_95": [
+            0.8687,
+            0.9673
+          ],
+          "avg_width_80": 77.630915,
+          "avg_width_95": 162.081045,
+          "interval_score_80": 156.219317,
+          "interval_score_95": 310.43577,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 42.089153
+    },
+    {
+      "ticker": "TCS",
+      "source_symbol": "TCS.NS",
+      "target": "adjusted_price",
+      "horizon": 5,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.825,
+          "coverage_80_ci_95": [
+            0.7472,
+            0.8826
+          ],
+          "coverage_95": 0.9417,
+          "coverage_95_ci_95": [
+            0.8845,
+            0.9715
+          ],
+          "avg_width_80": 242.694718,
+          "avg_width_95": 371.162334,
+          "interval_score_80": 350.192385,
+          "interval_score_95": 519.777752,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.7333,
+          "coverage_80_ci_95": [
+            0.6416,
+            0.8086
+          ],
+          "coverage_95": 0.8952,
+          "coverage_95_ci_95": [
+            0.8221,
+            0.9405
+          ],
+          "avg_width_80": 191.36125,
+          "avg_width_95": 336.62613,
+          "interval_score_80": 371.294495,
+          "interval_score_95": 615.214379,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.7619,
+          "coverage_80_ci_95": [
+            0.6721,
+            0.8332
+          ],
+          "coverage_95": 0.9333,
+          "coverage_95_ci_95": [
+            0.8687,
+            0.9673
+          ],
+          "avg_width_80": 197.882134,
+          "avg_width_95": 397.676911,
+          "interval_score_80": 367.221861,
+          "interval_score_95": 542.024289,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 95.533386
+    },
+    {
+      "ticker": "TCS",
+      "source_symbol": "TCS.NS",
+      "target": "adjusted_price",
+      "horizon": 20,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.8083,
+          "coverage_80_ci_95": [
+            0.7288,
+            0.8688
+          ],
+          "coverage_95": 0.925,
+          "coverage_95_ci_95": [
+            0.8636,
+            0.96
+          ],
+          "avg_width_80": 485.389436,
+          "avg_width_95": 742.324667,
+          "interval_score_80": 685.904427,
+          "interval_score_95": 925.952965,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.7238,
+          "coverage_80_ci_95": [
+            0.6315,
+            0.8003
+          ],
+          "coverage_95": 0.8571,
+          "coverage_95_ci_95": [
+            0.7776,
+            0.9115
+          ],
+          "avg_width_80": 429.65139,
+          "avg_width_95": 618.580656,
+          "interval_score_80": 736.835648,
+          "interval_score_95": 1091.01763,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.7429,
+          "coverage_80_ci_95": [
+            0.6517,
+            0.8168
+          ],
+          "coverage_95": 0.9333,
+          "coverage_95_ci_95": [
+            0.8687,
+            0.9673
+          ],
+          "avg_width_80": 449.737746,
+          "avg_width_95": 685.433473,
+          "interval_score_80": 719.139253,
+          "interval_score_95": 952.619764,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 195.265726
+    },
+    {
+      "ticker": "TCS",
+      "source_symbol": "TCS.NS",
+      "target": "adjusted_price",
+      "horizon": 60,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.7917,
+          "coverage_80_ci_95": [
+            0.7105,
+            0.8547
+          ],
+          "coverage_95": 0.925,
+          "coverage_95_ci_95": [
+            0.8636,
+            0.96
+          ],
+          "avg_width_80": 840.719164,
+          "avg_width_95": 1285.744039,
+          "interval_score_80": 1200.901266,
+          "interval_score_95": 1574.901853,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.6476,
+          "coverage_80_ci_95": [
+            0.5525,
+            0.7323
+          ],
+          "coverage_95": 0.7905,
+          "coverage_95_ci_95": [
+            0.7031,
+            0.8574
+          ],
+          "avg_width_80": 606.426617,
+          "avg_width_95": 941.975121,
+          "interval_score_80": 1332.04253,
+          "interval_score_95": 2010.060898,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.6667,
+          "coverage_80_ci_95": [
+            0.572,
+            0.7495
+          ],
+          "coverage_95": 0.8857,
+          "coverage_95_ci_95": [
+            0.8108,
+            0.9334
+          ],
+          "avg_width_80": 654.332719,
+          "avg_width_95": 1138.710705,
+          "interval_score_80": 1294.723647,
+          "interval_score_95": 1653.23777,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 327.972187
+    },
+    {
+      "ticker": "TCS",
+      "source_symbol": "TCS.NS",
+      "target": "log_return",
+      "horizon": 5,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "historical_mean",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.9667,
+          "coverage_80_ci_95": [
+            0.9174,
+            0.987
+          ],
+          "coverage_95": 0.9917,
+          "coverage_95_ci_95": [
+            0.9543,
+            0.9985
+          ],
+          "avg_width_80": 0.07759,
+          "avg_width_95": 0.118662,
+          "interval_score_80": 0.083003,
+          "interval_score_95": 0.123942,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.7143,
+          "coverage_80_ci_95": [
+            0.6215,
+            0.7919
+          ],
+          "coverage_95": 0.8667,
+          "coverage_95_ci_95": [
+            0.7886,
+            0.9189
+          ],
+          "avg_width_80": 0.025604,
+          "avg_width_95": 0.053076,
+          "interval_score_80": 0.056907,
+          "interval_score_95": 0.113116,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.7524,
+          "coverage_80_ci_95": [
+            0.6619,
+            0.8251
+          ],
+          "coverage_95": 0.9524,
+          "coverage_95_ci_95": [
+            0.8933,
+            0.9795
+          ],
+          "avg_width_80": 0.027118,
+          "avg_width_95": 0.077697,
+          "interval_score_80": 0.054749,
+          "interval_score_95": 0.111312,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 0.015147
+    },
+    {
+      "ticker": "TCS",
+      "source_symbol": "TCS.NS",
+      "target": "volatility",
+      "horizon": 5,
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "OUTPERFORMS_BASELINE",
+      "baseline_model": "hist_vol_baseline",
+      "winners": [
+        "naive_random_walk",
+        "ewma_vol",
+        "ar_bic"
+      ],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.95,
+          "coverage_80_ci_95": [
+            0.8952,
+            0.9769
+          ],
+          "coverage_95": 1.0,
+          "coverage_95_ci_95": [
+            0.969,
+            1.0
+          ],
+          "avg_width_80": 0.215031,
+          "avg_width_95": 0.326134,
+          "interval_score_80": 0.226,
+          "interval_score_95": 0.326134,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.6857,
+          "coverage_80_ci_95": [
+            0.5917,
+            0.7666
+          ],
+          "coverage_95": 0.8476,
+          "coverage_95_ci_95": [
+            0.7667,
+            0.904
+          ],
+          "avg_width_80": 0.102937,
+          "avg_width_95": 0.159251,
+          "interval_score_80": 0.219689,
+          "interval_score_95": 0.336165,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.7048,
+          "coverage_80_ci_95": [
+            0.6115,
+            0.7835
+          ],
+          "coverage_95": 0.9048,
+          "coverage_95_ci_95": [
+            0.8335,
+            0.9474
+          ],
+          "avg_width_80": 0.108835,
+          "avg_width_95": 0.177365,
+          "interval_score_80": 0.211138,
+          "interval_score_95": 0.280236,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 0.052864
+    },
+    {
+      "ticker": "TMPV",
+      "source_symbol": "TMPV.NS",
+      "target": "adjusted_price",
+      "horizon": 1,
+      "observations": 292,
+      "start_date": "2025-10-14",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 944,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [
+        "CORPORATE ACTION ISOLATION: excluded 944 pre-demerger session(s) before 2025-10-14 for TMPV. Yahoo Finance maps continuous pre-demerger combined Tata Motors (INE155A01022) history onto TMPV.NS. Strictly isolated to ex-demerger sessions >= 2025-10-14 to prevent the -40.15% demerger cliff from contaminating successor-entity forecasts."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.8583,
+          "coverage_80_ci_95": [
+            0.7848,
+            0.9096
+          ],
+          "coverage_95": 0.95,
+          "coverage_95_ci_95": [
+            0.8952,
+            0.9769
+          ],
+          "avg_width_80": 17.71355,
+          "avg_width_95": 27.090011,
+          "interval_score_80": 23.163238,
+          "interval_score_95": 35.47699,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.8381,
+          "coverage_80_ci_95": [
+            0.7559,
+            0.8964
+          ],
+          "coverage_95": 0.9524,
+          "coverage_95_ci_95": [
+            0.8933,
+            0.9795
+          ],
+          "avg_width_80": 15.736516,
+          "avg_width_95": 24.977923,
+          "interval_score_80": 22.603169,
+          "interval_score_95": 37.68818,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.8762,
+          "coverage_80_ci_95": [
+            0.7996,
+            0.9262
+          ],
+          "coverage_95": 0.9714,
+          "coverage_95_ci_95": [
+            0.9193,
+            0.9902
+          ],
+          "avg_width_80": 16.471208,
+          "avg_width_95": 35.423916,
+          "interval_score_80": 22.744311,
+          "interval_score_95": 43.032931,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 6.314892
+    },
+    {
+      "ticker": "TMPV",
+      "source_symbol": "TMPV.NS",
+      "target": "adjusted_price",
+      "horizon": 5,
+      "observations": 292,
+      "start_date": "2025-10-14",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 944,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [
+        "CORPORATE ACTION ISOLATION: excluded 944 pre-demerger session(s) before 2025-10-14 for TMPV. Yahoo Finance maps continuous pre-demerger combined Tata Motors (INE155A01022) history onto TMPV.NS. Strictly isolated to ex-demerger sessions >= 2025-10-14 to prevent the -40.15% demerger cliff from contaminating successor-entity forecasts."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.8,
+          "coverage_80_ci_95": [
+            0.7196,
+            0.8618
+          ],
+          "coverage_95": 0.95,
+          "coverage_95_ci_95": [
+            0.8952,
+            0.9769
+          ],
+          "avg_width_80": 39.608703,
+          "avg_width_95": 60.575107,
+          "interval_score_80": 52.84392,
+          "interval_score_95": 69.187574,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.7619,
+          "coverage_80_ci_95": [
+            0.6721,
+            0.8332
+          ],
+          "coverage_95": 0.9333,
+          "coverage_95_ci_95": [
+            0.8687,
+            0.9673
+          ],
+          "avg_width_80": 37.481211,
+          "avg_width_95": 58.318175,
+          "interval_score_80": 52.855684,
+          "interval_score_95": 70.146703,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.8286,
+          "coverage_80_ci_95": [
+            0.7452,
+            0.8887
+          ],
+          "coverage_95": 0.981,
+          "coverage_95_ci_95": [
+            0.9332,
+            0.9948
+          ],
+          "avg_width_80": 41.545161,
+          "avg_width_95": 67.732729,
+          "interval_score_80": 51.812109,
+          "interval_score_95": 70.285103,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 14.668096
+    },
+    {
+      "ticker": "TMPV",
+      "source_symbol": "TMPV.NS",
+      "target": "adjusted_price",
+      "horizon": 20,
+      "observations": 292,
+      "start_date": "2025-10-14",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 944,
+      "origins_evaluated": 120,
+      "overall_trust_status": "OUTPERFORMS_BASELINE",
+      "baseline_model": "naive_random_walk",
+      "winners": [
+        "drift"
+      ],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [
+        "CORPORATE ACTION ISOLATION: excluded 944 pre-demerger session(s) before 2025-10-14 for TMPV. Yahoo Finance maps continuous pre-demerger combined Tata Motors (INE155A01022) history onto TMPV.NS. Strictly isolated to ex-demerger sessions >= 2025-10-14 to prevent the -40.15% demerger cliff from contaminating successor-entity forecasts."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.8667,
+          "coverage_80_ci_95": [
+            0.7944,
+            0.9162
+          ],
+          "coverage_95": 1.0,
+          "coverage_95_ci_95": [
+            0.969,
+            1.0
+          ],
+          "avg_width_80": 79.217405,
+          "avg_width_95": 121.150214,
+          "interval_score_80": 88.948741,
+          "interval_score_95": 121.150214,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.8381,
+          "coverage_80_ci_95": [
+            0.7559,
+            0.8964
+          ],
+          "coverage_95": 0.9143,
+          "coverage_95_ci_95": [
+            0.8451,
+            0.9543
+          ],
+          "avg_width_80": 51.773614,
+          "avg_width_95": 67.477072,
+          "interval_score_80": 64.512147,
+          "interval_score_95": 83.013886,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.9619,
+          "coverage_80_ci_95": [
+            0.9061,
+            0.9851
+          ],
+          "coverage_95": 0.9905,
+          "coverage_95_ci_95": [
+            0.948,
+            0.9983
+          ],
+          "avg_width_80": 83.932354,
+          "avg_width_95": 108.220934,
+          "interval_score_80": 86.603961,
+          "interval_score_95": 110.974934,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 26.268432
+    },
+    {
+      "ticker": "TMPV",
+      "source_symbol": "TMPV.NS",
+      "target": "adjusted_price",
+      "horizon": 60,
+      "observations": 292,
+      "start_date": "2025-10-14",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 944,
+      "origins_evaluated": 87,
+      "overall_trust_status": "OUTPERFORMS_BASELINE",
+      "baseline_model": "naive_random_walk",
+      "winners": [
+        "drift",
+        "ridge_lags"
+      ],
+      "sample_size_warning": "Small out-of-sample evaluation window (87 origins < 100 target). Treat statistical significance and coverage estimates as provisional.",
+      "corporate_action_warnings": [
+        "CORPORATE ACTION ISOLATION: excluded 944 pre-demerger session(s) before 2025-10-14 for TMPV. Yahoo Finance maps continuous pre-demerger combined Tata Motors (INE155A01022) history onto TMPV.NS. Strictly isolated to ex-demerger sessions >= 2025-10-14 to prevent the -40.15% demerger cliff from contaminating successor-entity forecasts."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 87,
+          "coverage_80": 0.8161,
+          "coverage_80_ci_95": [
+            0.7219,
+            0.8835
+          ],
+          "coverage_95": 1.0,
+          "coverage_95_ci_95": [
+            0.9577,
+            1.0
+          ],
+          "avg_width_80": 138.999391,
+          "avg_width_95": 212.577096,
+          "interval_score_80": 157.306808,
+          "interval_score_95": 212.577096,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 72,
+          "coverage_80": 0.8333,
+          "coverage_80_ci_95": [
+            0.7309,
+            0.902
+          ],
+          "coverage_95": 0.9722,
+          "coverage_95_ci_95": [
+            0.9043,
+            0.9923
+          ],
+          "avg_width_80": 41.124853,
+          "avg_width_95": 62.659943,
+          "interval_score_80": 46.670799,
+          "interval_score_95": 65.238419,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 72,
+          "coverage_80": 0.9028,
+          "coverage_80_ci_95": [
+            0.8126,
+            0.9521
+          ],
+          "coverage_95": 0.9722,
+          "coverage_95_ci_95": [
+            0.9043,
+            0.9923
+          ],
+          "avg_width_80": 151.8896,
+          "avg_width_95": 172.30537,
+          "interval_score_80": 156.538966,
+          "interval_score_95": 173.241259,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 58.115008
+    },
+    {
+      "ticker": "TMPV",
+      "source_symbol": "TMPV.NS",
+      "target": "log_return",
+      "horizon": 5,
+      "observations": 292,
+      "start_date": "2025-10-14",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 944,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "historical_mean",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [
+        "CORPORATE ACTION ISOLATION: excluded 944 pre-demerger session(s) before 2025-10-14 for TMPV. Yahoo Finance maps continuous pre-demerger combined Tata Motors (INE155A01022) history onto TMPV.NS. Strictly isolated to ex-demerger sessions >= 2025-10-14 to prevent the -40.15% demerger cliff from contaminating successor-entity forecasts."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.9833,
+          "coverage_80_ci_95": [
+            0.9413,
+            0.9954
+          ],
+          "coverage_95": 0.9917,
+          "coverage_95_ci_95": [
+            0.9543,
+            0.9985
+          ],
+          "avg_width_80": 0.113615,
+          "avg_width_95": 0.173756,
+          "interval_score_80": 0.118929,
+          "interval_score_95": 0.175366,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.8286,
+          "coverage_80_ci_95": [
+            0.7452,
+            0.8887
+          ],
+          "coverage_95": 0.9333,
+          "coverage_95_ci_95": [
+            0.8687,
+            0.9673
+          ],
+          "avg_width_80": 0.043511,
+          "avg_width_95": 0.072229,
+          "interval_score_80": 0.075072,
+          "interval_score_95": 0.136821,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.8381,
+          "coverage_80_ci_95": [
+            0.7559,
+            0.8964
+          ],
+          "coverage_95": 0.9524,
+          "coverage_95_ci_95": [
+            0.8933,
+            0.9795
+          ],
+          "avg_width_80": 0.045389,
+          "avg_width_95": 0.099102,
+          "interval_score_80": 0.075159,
+          "interval_score_95": 0.147455,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 0.020588
+    },
+    {
+      "ticker": "TMPV",
+      "source_symbol": "TMPV.NS",
+      "target": "volatility",
+      "horizon": 5,
+      "observations": 292,
+      "start_date": "2025-10-14",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 944,
+      "origins_evaluated": 120,
+      "overall_trust_status": "OUTPERFORMS_BASELINE",
+      "baseline_model": "hist_vol_baseline",
+      "winners": [
+        "naive_random_walk",
+        "ar_bic"
+      ],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [
+        "CORPORATE ACTION ISOLATION: excluded 944 pre-demerger session(s) before 2025-10-14 for TMPV. Yahoo Finance maps continuous pre-demerger combined Tata Motors (INE155A01022) history onto TMPV.NS. Strictly isolated to ex-demerger sessions >= 2025-10-14 to prevent the -40.15% demerger cliff from contaminating successor-entity forecasts."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.95,
+          "coverage_80_ci_95": [
+            0.8952,
+            0.9769
+          ],
+          "coverage_95": 1.0,
+          "coverage_95_ci_95": [
+            0.969,
+            1.0
+          ],
+          "avg_width_80": 0.350411,
+          "avg_width_95": 0.521525,
+          "interval_score_80": 0.355621,
+          "interval_score_95": 0.521525,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.7333,
+          "coverage_80_ci_95": [
+            0.6416,
+            0.8086
+          ],
+          "coverage_95": 0.8667,
+          "coverage_95_ci_95": [
+            0.7886,
+            0.9189
+          ],
+          "avg_width_80": 0.199555,
+          "avg_width_95": 0.24773,
+          "interval_score_80": 0.352435,
+          "interval_score_95": 0.457313,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.8095,
+          "coverage_80_ci_95": [
+            0.724,
+            0.8732
+          ],
+          "coverage_95": 0.9143,
+          "coverage_95_ci_95": [
+            0.8451,
+            0.9543
+          ],
+          "avg_width_80": 0.212334,
+          "avg_width_95": 0.315435,
+          "interval_score_80": 0.33801,
+          "interval_score_95": 0.371448,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 0.081958
+    },
+    {
+      "ticker": "TMCV",
+      "source_symbol": "TMCV.NS",
+      "target": "adjusted_price",
+      "horizon": 1,
+      "observations": 273,
+      "start_date": "2025-11-12",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.8833,
+          "coverage_80_ci_95": [
+            0.8137,
+            0.9292
+          ],
+          "coverage_95": 0.9667,
+          "coverage_95_ci_95": [
+            0.9174,
+            0.987
+          ],
+          "avg_width_80": 26.593164,
+          "avg_width_95": 40.669945,
+          "interval_score_80": 33.668222,
+          "interval_score_95": 48.53687,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.7429,
+          "coverage_80_ci_95": [
+            0.6517,
+            0.8168
+          ],
+          "coverage_95": 0.8952,
+          "coverage_95_ci_95": [
+            0.8221,
+            0.9405
+          ],
+          "avg_width_80": 19.961731,
+          "avg_width_95": 32.513371,
+          "interval_score_80": 32.013754,
+          "interval_score_95": 47.867832,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.7524,
+          "coverage_80_ci_95": [
+            0.6619,
+            0.8251
+          ],
+          "coverage_95": 0.9619,
+          "coverage_95_ci_95": [
+            0.9061,
+            0.9851
+          ],
+          "avg_width_80": 19.216176,
+          "avg_width_95": 46.649508,
+          "interval_score_80": 31.578091,
+          "interval_score_95": 51.201882,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 8.974768
+    },
+    {
+      "ticker": "TMCV",
+      "source_symbol": "TMCV.NS",
+      "target": "adjusted_price",
+      "horizon": 5,
+      "observations": 273,
+      "start_date": "2025-11-12",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.8417,
+          "coverage_80_ci_95": [
+            0.7659,
+            0.8962
+          ],
+          "coverage_95": 0.9667,
+          "coverage_95_ci_95": [
+            0.9174,
+            0.987
+          ],
+          "avg_width_80": 59.464123,
+          "avg_width_95": 90.940762,
+          "interval_score_80": 73.381727,
+          "interval_score_95": 95.661505,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.7429,
+          "coverage_80_ci_95": [
+            0.6517,
+            0.8168
+          ],
+          "coverage_95": 0.9048,
+          "coverage_95_ci_95": [
+            0.8335,
+            0.9474
+          ],
+          "avg_width_80": 50.484095,
+          "avg_width_95": 72.019145,
+          "interval_score_80": 72.301559,
+          "interval_score_95": 95.501481,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.8286,
+          "coverage_80_ci_95": [
+            0.7452,
+            0.8887
+          ],
+          "coverage_95": 0.9905,
+          "coverage_95_ci_95": [
+            0.948,
+            0.9983
+          ],
+          "avg_width_80": 57.490658,
+          "avg_width_95": 94.711891,
+          "interval_score_80": 71.315051,
+          "interval_score_95": 97.998326,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 19.958533
+    },
+    {
+      "ticker": "TMCV",
+      "source_symbol": "TMCV.NS",
+      "target": "adjusted_price",
+      "horizon": 20,
+      "observations": 273,
+      "start_date": "2025-11-12",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 118,
+      "overall_trust_status": "OUTPERFORMS_BASELINE",
+      "baseline_model": "naive_random_walk",
+      "winners": [
+        "ar_bic"
+      ],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 118,
+          "coverage_80": 0.8729,
+          "coverage_80_ci_95": [
+            0.8008,
+            0.9214
+          ],
+          "coverage_95": 1.0,
+          "coverage_95_ci_95": [
+            0.9685,
+            1.0
+          ],
+          "avg_width_80": 118.996244,
+          "avg_width_95": 181.985517,
+          "interval_score_80": 125.114953,
+          "interval_score_95": 181.985517,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 103,
+          "coverage_80": 0.7573,
+          "coverage_80_ci_95": [
+            0.6662,
+            0.8299
+          ],
+          "coverage_95": 0.8641,
+          "coverage_95_ci_95": [
+            0.7847,
+            0.9173
+          ],
+          "avg_width_80": 91.2965,
+          "avg_width_95": 107.553583,
+          "interval_score_80": 122.839802,
+          "interval_score_95": 149.650326,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 103,
+          "coverage_80": 0.9417,
+          "coverage_80_ci_95": [
+            0.8787,
+            0.973
+          ],
+          "coverage_95": 0.9806,
+          "coverage_95_ci_95": [
+            0.9319,
+            0.9947
+          ],
+          "avg_width_80": 121.554298,
+          "avg_width_95": 140.792959,
+          "interval_score_80": 124.542976,
+          "interval_score_95": 142.249945,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 36.684886
+    },
+    {
+      "ticker": "TMCV",
+      "source_symbol": "TMCV.NS",
+      "target": "adjusted_price",
+      "horizon": 60,
+      "observations": 273,
+      "start_date": "2025-11-12",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 78,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": "Small out-of-sample evaluation window (78 origins < 100 target). Treat statistical significance and coverage estimates as provisional.",
+      "corporate_action_warnings": [],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 78,
+          "coverage_80": 0.9872,
+          "coverage_80_ci_95": [
+            0.9309,
+            0.9977
+          ],
+          "coverage_95": 1.0,
+          "coverage_95_ci_95": [
+            0.9531,
+            1.0
+          ],
+          "avg_width_80": 209.838706,
+          "avg_width_95": 320.914376,
+          "interval_score_80": 211.014482,
+          "interval_score_95": 320.914376,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 63,
+          "coverage_80": 0.5873,
+          "coverage_80_ci_95": [
+            0.4642,
+            0.7004
+          ],
+          "coverage_95": 0.746,
+          "coverage_95_ci_95": [
+            0.6266,
+            0.8372
+          ],
+          "avg_width_80": 117.467707,
+          "avg_width_95": 135.732331,
+          "interval_score_80": 173.765333,
+          "interval_score_95": 219.383108,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 63,
+          "coverage_80": 1.0,
+          "coverage_80_ci_95": [
+            0.9425,
+            1.0
+          ],
+          "coverage_95": 1.0,
+          "coverage_95_ci_95": [
+            0.9425,
+            1.0
+          ],
+          "avg_width_80": 149.568938,
+          "avg_width_95": 220.32114,
+          "interval_score_80": 149.568938,
+          "interval_score_95": 220.32114,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 42.968496
+    },
+    {
+      "ticker": "TMCV",
+      "source_symbol": "TMCV.NS",
+      "target": "log_return",
+      "horizon": 5,
+      "observations": 273,
+      "start_date": "2025-11-12",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "historical_mean",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.9917,
+          "coverage_80_ci_95": [
+            0.9543,
+            0.9985
+          ],
+          "coverage_95": 1.0,
+          "coverage_95_ci_95": [
+            0.969,
+            1.0
+          ],
+          "avg_width_80": 0.142689,
+          "avg_width_95": 0.21822,
+          "interval_score_80": 0.144517,
+          "interval_score_95": 0.21822,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.8,
+          "coverage_80_ci_95": [
+            0.7135,
+            0.8653
+          ],
+          "coverage_95": 0.9143,
+          "coverage_95_ci_95": [
+            0.8451,
+            0.9543
+          ],
+          "avg_width_80": 0.050379,
+          "avg_width_95": 0.079054,
+          "interval_score_80": 0.072536,
+          "interval_score_95": 0.11128,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.7905,
+          "coverage_80_ci_95": [
+            0.7031,
+            0.8574
+          ],
+          "coverage_95": 0.981,
+          "coverage_95_ci_95": [
+            0.9332,
+            0.9948
+          ],
+          "avg_width_80": 0.047765,
+          "avg_width_95": 0.114712,
+          "interval_score_80": 0.071623,
+          "interval_score_95": 0.12539,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 0.021623
+    },
+    {
+      "ticker": "TMCV",
+      "source_symbol": "TMCV.NS",
+      "target": "volatility",
+      "horizon": 5,
+      "observations": 273,
+      "start_date": "2025-11-12",
+      "end_date": "2026-12-18",
+      "rows_excluded_ca": 0,
+      "origins_evaluated": 120,
+      "overall_trust_status": "OUTPERFORMS_BASELINE",
+      "baseline_model": "hist_vol_baseline",
+      "winners": [
+        "naive_random_walk",
+        "ar_bic"
+      ],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 1.0,
+          "coverage_80_ci_95": [
+            0.969,
+            1.0
+          ],
+          "coverage_95": 1.0,
+          "coverage_95_ci_95": [
+            0.969,
+            1.0
+          ],
+          "avg_width_80": 0.494478,
+          "avg_width_95": 0.696671,
+          "interval_score_80": 0.494478,
+          "interval_score_95": 0.696671,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.8286,
+          "coverage_80_ci_95": [
+            0.7452,
+            0.8887
+          ],
+          "coverage_95": 0.9048,
+          "coverage_95_ci_95": [
+            0.8335,
+            0.9474
+          ],
+          "avg_width_80": 0.223549,
+          "avg_width_95": 0.282075,
+          "interval_score_80": 0.26677,
+          "interval_score_95": 0.339302,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.8286,
+          "coverage_80_ci_95": [
+            0.7452,
+            0.8887
+          ],
+          "coverage_95": 0.9619,
+          "coverage_95_ci_95": [
+            0.9061,
+            0.9851
+          ],
+          "avg_width_80": 0.223659,
+          "avg_width_95": 0.372566,
+          "interval_score_80": 0.264554,
+          "interval_score_95": 0.403486,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 0.069332
+    },
+    {
+      "ticker": "TATAMOTORS_LEGACY",
+      "source_symbol": "TMPV.NS",
+      "target": "adjusted_price",
+      "horizon": 1,
+      "observations": 944,
+      "start_date": "2021-12-20",
+      "end_date": "2025-10-13",
+      "rows_excluded_ca": 292,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [
+        "HISTORICAL LEGACY ENTITY: excluded 292 post-demerger session(s) after 2025-10-13 for TATAMOTORS_LEGACY. Pre-demerger combined Tata Motors Limited (last cum-demerger session 2025-10-13; ex-demerger cliff -40.15% on 2025-10-14)."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.7667,
+          "coverage_80_ci_95": [
+            0.6834,
+            0.8333
+          ],
+          "coverage_95": 0.8917,
+          "coverage_95_ci_95": [
+            0.8234,
+            0.9356
+          ],
+          "avg_width_80": 26.869159,
+          "avg_width_95": 41.092035,
+          "interval_score_80": 53.698768,
+          "interval_score_95": 103.788245,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.6952,
+          "coverage_80_ci_95": [
+            0.6016,
+            0.7751
+          ],
+          "coverage_95": 0.8286,
+          "coverage_95_ci_95": [
+            0.7452,
+            0.8887
+          ],
+          "avg_width_80": 23.108124,
+          "avg_width_95": 42.803851,
+          "interval_score_80": 59.163272,
+          "interval_score_95": 123.176334,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.7143,
+          "coverage_80_ci_95": [
+            0.6215,
+            0.7919
+          ],
+          "coverage_95": 0.8762,
+          "coverage_95_ci_95": [
+            0.7996,
+            0.9262
+          ],
+          "avg_width_80": 24.611455,
+          "avg_width_95": 51.912795,
+          "interval_score_80": 57.760308,
+          "interval_score_95": 102.495687,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 14.79861
+    },
+    {
+      "ticker": "TATAMOTORS_LEGACY",
+      "source_symbol": "TMPV.NS",
+      "target": "adjusted_price",
+      "horizon": 5,
+      "observations": 944,
+      "start_date": "2021-12-20",
+      "end_date": "2025-10-13",
+      "rows_excluded_ca": 292,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [
+        "HISTORICAL LEGACY ENTITY: excluded 292 post-demerger session(s) after 2025-10-13 for TATAMOTORS_LEGACY. Pre-demerger combined Tata Motors Limited (last cum-demerger session 2025-10-13; ex-demerger cliff -40.15% on 2025-10-14)."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.7167,
+          "coverage_80_ci_95": [
+            0.6303,
+            0.7896
+          ],
+          "coverage_95": 0.875,
+          "coverage_95_ci_95": [
+            0.804,
+            0.9228
+          ],
+          "avg_width_80": 60.081267,
+          "avg_width_95": 91.884584,
+          "interval_score_80": 114.900432,
+          "interval_score_95": 186.680227,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.6667,
+          "coverage_80_ci_95": [
+            0.572,
+            0.7495
+          ],
+          "coverage_95": 0.8571,
+          "coverage_95_ci_95": [
+            0.7776,
+            0.9115
+          ],
+          "avg_width_80": 55.844918,
+          "avg_width_95": 88.834503,
+          "interval_score_80": 127.969765,
+          "interval_score_95": 225.044328,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.6762,
+          "coverage_80_ci_95": [
+            0.5818,
+            0.7581
+          ],
+          "coverage_95": 0.9238,
+          "coverage_95_ci_95": [
+            0.8568,
+            0.9609
+          ],
+          "avg_width_80": 60.100316,
+          "avg_width_95": 109.166416,
+          "interval_score_80": 123.802984,
+          "interval_score_95": 197.793683,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 31.381008
+    },
+    {
+      "ticker": "TATAMOTORS_LEGACY",
+      "source_symbol": "TMPV.NS",
+      "target": "adjusted_price",
+      "horizon": 20,
+      "observations": 944,
+      "start_date": "2021-12-20",
+      "end_date": "2025-10-13",
+      "rows_excluded_ca": 292,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [
+        "HISTORICAL LEGACY ENTITY: excluded 292 post-demerger session(s) after 2025-10-13 for TATAMOTORS_LEGACY. Pre-demerger combined Tata Motors Limited (last cum-demerger session 2025-10-13; ex-demerger cliff -40.15% on 2025-10-14)."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.7,
+          "coverage_80_ci_95": [
+            0.6128,
+            0.7747
+          ],
+          "coverage_95": 0.875,
+          "coverage_95_ci_95": [
+            0.804,
+            0.9228
+          ],
+          "avg_width_80": 120.162533,
+          "avg_width_95": 183.769167,
+          "interval_score_80": 213.074339,
+          "interval_score_95": 296.437404,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.619,
+          "coverage_80_ci_95": [
+            0.5235,
+            0.7062
+          ],
+          "coverage_95": 0.8095,
+          "coverage_95_ci_95": [
+            0.724,
+            0.8732
+          ],
+          "avg_width_80": 115.632372,
+          "avg_width_95": 162.997253,
+          "interval_score_80": 236.637251,
+          "interval_score_95": 346.923676,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.6762,
+          "coverage_80_ci_95": [
+            0.5818,
+            0.7581
+          ],
+          "coverage_95": 0.8762,
+          "coverage_95_ci_95": [
+            0.7996,
+            0.9262
+          ],
+          "avg_width_80": 127.565956,
+          "avg_width_95": 193.544005,
+          "interval_score_80": 224.556528,
+          "interval_score_95": 282.854889,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 58.490815
+    },
+    {
+      "ticker": "TATAMOTORS_LEGACY",
+      "source_symbol": "TMPV.NS",
+      "target": "adjusted_price",
+      "horizon": 60,
+      "observations": 944,
+      "start_date": "2021-12-20",
+      "end_date": "2025-10-13",
+      "rows_excluded_ca": 292,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "naive_random_walk",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [
+        "HISTORICAL LEGACY ENTITY: excluded 292 post-demerger session(s) after 2025-10-13 for TATAMOTORS_LEGACY. Pre-demerger combined Tata Motors Limited (last cum-demerger session 2025-10-13; ex-demerger cliff -40.15% on 2025-10-14)."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 0.6,
+          "coverage_80_ci_95": [
+            0.5106,
+            0.6832
+          ],
+          "coverage_95": 0.7667,
+          "coverage_95_ci_95": [
+            0.6834,
+            0.8333
+          ],
+          "avg_width_80": 208.127613,
+          "avg_width_95": 318.297535,
+          "interval_score_80": 491.803265,
+          "interval_score_95": 863.050359,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.6,
+          "coverage_80_ci_95": [
+            0.5044,
+            0.6886
+          ],
+          "coverage_95": 0.7429,
+          "coverage_95_ci_95": [
+            0.6517,
+            0.8168
+          ],
+          "avg_width_80": 218.299694,
+          "avg_width_95": 320.20378,
+          "interval_score_80": 509.210448,
+          "interval_score_95": 776.655303,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.6571,
+          "coverage_80_ci_95": [
+            0.5622,
+            0.7409
+          ],
+          "coverage_95": 0.819,
+          "coverage_95_ci_95": [
+            0.7346,
+            0.881
+          ],
+          "avg_width_80": 272.179902,
+          "avg_width_95": 420.494237,
+          "interval_score_80": 489.615719,
+          "interval_score_95": 593.019395,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 120.675814
+    },
+    {
+      "ticker": "TATAMOTORS_LEGACY",
+      "source_symbol": "TMPV.NS",
+      "target": "log_return",
+      "horizon": 5,
+      "observations": 944,
+      "start_date": "2021-12-20",
+      "end_date": "2025-10-13",
+      "rows_excluded_ca": 292,
+      "origins_evaluated": 120,
+      "overall_trust_status": "NO_DEMONSTRATED_EDGE",
+      "baseline_model": "historical_mean",
+      "winners": [],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [
+        "HISTORICAL LEGACY ENTITY: excluded 292 post-demerger session(s) after 2025-10-13 for TATAMOTORS_LEGACY. Pre-demerger combined Tata Motors Limited (last cum-demerger session 2025-10-13; ex-demerger cliff -40.15% on 2025-10-14)."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 1.0,
+          "coverage_80_ci_95": [
+            0.969,
+            1.0
+          ],
+          "coverage_95": 1.0,
+          "coverage_95_ci_95": [
+            0.969,
+            1.0
+          ],
+          "avg_width_80": 0.116435,
+          "avg_width_95": 0.178069,
+          "interval_score_80": 0.116435,
+          "interval_score_95": 0.178069,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.7429,
+          "coverage_80_ci_95": [
+            0.6517,
+            0.8168
+          ],
+          "coverage_95": 0.8857,
+          "coverage_95_ci_95": [
+            0.8108,
+            0.9334
+          ],
+          "avg_width_80": 0.027255,
+          "avg_width_95": 0.039682,
+          "interval_score_80": 0.046622,
+          "interval_score_95": 0.070334,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.7619,
+          "coverage_80_ci_95": [
+            0.6721,
+            0.8332
+          ],
+          "coverage_95": 0.9143,
+          "coverage_95_ci_95": [
+            0.8451,
+            0.9543
+          ],
+          "avg_width_80": 0.029261,
+          "avg_width_95": 0.046048,
+          "interval_score_80": 0.046666,
+          "interval_score_95": 0.065209,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 0.012723
+    },
+    {
+      "ticker": "TATAMOTORS_LEGACY",
+      "source_symbol": "TMPV.NS",
+      "target": "volatility",
+      "horizon": 5,
+      "observations": 944,
+      "start_date": "2021-12-20",
+      "end_date": "2025-10-13",
+      "rows_excluded_ca": 292,
+      "origins_evaluated": 120,
+      "overall_trust_status": "OUTPERFORMS_BASELINE",
+      "baseline_model": "hist_vol_baseline",
+      "winners": [
+        "naive_random_walk",
+        "ewma_vol",
+        "ar_bic"
+      ],
+      "sample_size_warning": null,
+      "corporate_action_warnings": [
+        "HISTORICAL LEGACY ENTITY: excluded 292 post-demerger session(s) after 2025-10-13 for TATAMOTORS_LEGACY. Pre-demerger combined Tata Motors Limited (last cum-demerger session 2025-10-13; ex-demerger cliff -40.15% on 2025-10-14)."
+      ],
+      "calibration_comparison": [
+        {
+          "method": "residual_sqrt_h",
+          "n": 120,
+          "coverage_80": 1.0,
+          "coverage_80_ci_95": [
+            0.969,
+            1.0
+          ],
+          "coverage_95": 1.0,
+          "coverage_95_ci_95": [
+            0.969,
+            1.0
+          ],
+          "avg_width_80": 0.446244,
+          "avg_width_95": 0.60962,
+          "interval_score_80": 0.446244,
+          "interval_score_95": 0.60962,
+          "note": "Parametric Gaussian residual std scaled by sqrt(h) from training residuals."
+        },
+        {
+          "method": "empirical_quantile",
+          "n": 105,
+          "coverage_80": 0.6857,
+          "coverage_80_ci_95": [
+            0.5917,
+            0.7666
+          ],
+          "coverage_95": 0.8952,
+          "coverage_95_ci_95": [
+            0.8221,
+            0.9405
+          ],
+          "avg_width_80": 0.143573,
+          "avg_width_95": 0.245531,
+          "interval_score_80": 0.269753,
+          "interval_score_95": 0.374796,
+          "note": "Asymmetric horizon-specific residual quantiles calibrated strictly on prior 15+ errors."
+        },
+        {
+          "method": "split_conformal",
+          "n": 105,
+          "coverage_80": 0.7429,
+          "coverage_80_ci_95": [
+            0.6517,
+            0.8168
+          ],
+          "coverage_95": 0.9524,
+          "coverage_95_ci_95": [
+            0.8933,
+            0.9795
+          ],
+          "avg_width_80": 0.160977,
+          "avg_width_95": 0.289939,
+          "interval_score_80": 0.266812,
+          "interval_score_95": 0.34709,
+          "note": "Finite-sample split-conformal symmetric band calibrated strictly on prior 15+ |errors|."
+        }
+      ],
+      "baseline_rmse": 0.07142
+    }
+  ]
+}

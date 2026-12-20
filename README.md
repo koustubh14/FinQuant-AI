@@ -538,6 +538,22 @@ frameworks). Existing `/api/analyze`, `BUY/HOLD/SELL` logic, `/api/rag/*`,
 uv run python backend/scripts/evaluate_phase3.py
 ```
 
+### Phase 3.1: 5-Year Calibration, Corporate-Action Isolation & Official NSE Calendar
+
+- **Official Offline NSE Calendar (`calendar.py`, `nse-cal-2024-2027-v1`):** Replaces `pd.bdate_range` with published 2024–2026 weekday holidays (plus projected 2027 dates and verified special sessions like `2026-11-08` Muhurat Trading). Zero runtime network calls.
+- **Corporate-Action Entity Isolation (`corporate_actions.py`):** Verified from Yahoo Finance `TMPV.NS` data that `2025-10-13` (`₹660.75`) → `2025-10-14` (`₹395.45`) contains a **`-40.15%` ex-demerger cliff**.
+  - `TMPV` strictly excludes **`944`** pre-demerger sessions (`< 2025-10-14`, retains `292` clean post-demerger sessions).
+  - `TATAMOTORS_LEGACY` strictly excludes **`292`** post-demerger sessions (`> 2025-10-13`, retains `944` clean combined sessions).
+  - `TMCV` retains `273` verified post-listing sessions (`>= 2025-11-12`).
+- **Prediction Interval Calibration Comparison (`calibration.py`):** Leak-free rolling comparison of `residual_sqrt_h`, `empirical_quantile`, and finite-sample `split_conformal` with **Wilson 95% coverage confidence intervals**. On `RELIANCE`, `HDFCBANK`, `INFY`, and `TCS` (`5y`, `1,236` obs, `120` origins, `h=5`), `residual_sqrt_h` achieved `93.3%`–`95.0%` empirical 95% coverage (lowest `IS95`); `split_conformal` achieved `91.4%`–`95.2%` and beat `empirical_quantile` (`87.6%`–`90.5%`) across all four stocks.
+- **Hardened DM Test (`diagnostics.py`):** Adds **95% HAC improvement confidence intervals** and enforces **`n >= 20`** before allowing `OUTPERFORMS_BASELINE`.
+- **Live 5-Year NSE Benchmark (`backend/evaluations/reports/phase3_1_eval_report.json`, `42` runs in `137.4s`):**
+  - Across **all 5 established histories** (`RELIANCE`, `HDFCBANK`, `INFY`, `TCS`, `TATAMOTORS_LEGACY` — `944`–`1,236` obs, `120` origins each):
+    - Adjusted price (`h=1, 5, 20, 60`): **`20/20` → `NO_DEMONSTRATED_EDGE`**.
+    - Log return (`h=5`): **`5/5` → `NO_DEMONSTRATED_EDGE`**.
+    - Volatility (`h=5`): **`5/5` → `OUTPERFORMS_BASELINE`** (`naive_random_walk`, `ewma_vol`, `ar_bic` — classic volatility clustering).
+  - Short post-demerger windows (`TMPV` `292` obs / `h=60` = `87` origins; `TMCV` `273` obs / `h=60` = `78` origins) emit explicit `sample_size_warning` flags (`< 100` origins).
+
 ## Disclaimer
 
 Research and education only. Results are uncertain, provider data is unaudited,

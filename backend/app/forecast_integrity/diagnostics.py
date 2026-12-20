@@ -176,13 +176,20 @@ def diebold_mariano_test(
             assumptions_note="Zero loss-differential variance (identical forecasts or constant errors).",
         )
 
-    dm_raw = d_mean / np.sqrt(var_d / n)
+    se_d = float(np.sqrt(var_d / n))
+    dm_raw = d_mean / se_d
     # Harvey-Leybourne-Newbold (1997) finite-sample adjustment
     h_eff = max(1, min(horizon, n // 2))
-    hln_factor = np.sqrt(max(1e-6, (n + 1 - 2 * h_eff + h_eff * (h_eff - 1) / n) / n))
+    hln_factor = float(np.sqrt(max(1e-6, (n + 1 - 2 * h_eff + h_eff * (h_eff - 1) / n) / n)))
     dm_hln = float(dm_raw * hln_factor)
+    # 95% confidence interval for mean loss differential using HLN-adjusted HAC standard error
+    t_crit = float(stats.t.ppf(0.975, df=n - 1))
+    se_hln = se_d / max(hln_factor, 1e-6)
+    ci_95 = [round(d_mean - t_crit * se_hln, 8), round(d_mean + t_crit * se_hln, 8)]
     # One-sided upper-tail p-value for H1: candidate beats baseline (d_mean > 0)
     p_val = float(stats.t.sf(dm_hln, df=n - 1))
+    # Require n >= 20 to claim OUTPERFORMS_BASELINE (prevents small-sample false discoveries)
+    adequate_n = n >= 20
 
     return DieboldMarianoResult(
         model=model_name,
@@ -190,13 +197,15 @@ def diebold_mariano_test(
         n=n,
         horizon=horizon,
         mean_loss_diff=round(d_mean, 8),
+        improvement_ci_95=ci_95,
         dm_stat=round(dm_hln, 4),
         p_value=round(p_val, 4),
-        statistically_significant=(p_val < 0.05),
-        outperforms_baseline=(d_mean > 0 and p_val < 0.05),
+        statistically_significant=(adequate_n and p_val < 0.05),
+        outperforms_baseline=(adequate_n and d_mean > 0 and p_val < 0.05),
         assumptions_note=(
-            f"HLN-corrected DM test (HAC lag={max_lag}, loss={loss}, df={n - 1}). "
-            "Assumes covariance-stationary loss differentials; overlapping horizons inflate finite-sample noise."
+            f"HLN-corrected DM test (HAC lag={max_lag}, loss={loss}, df={n - 1}, min_n=20). "
+            + ("Sample size n<20 is underpowered for claiming edge. " if not adequate_n else "")
+            + "Assumes covariance-stationary loss differentials; overlapping horizons inflate noise."
         ),
     )
 

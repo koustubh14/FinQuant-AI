@@ -447,6 +447,9 @@ export interface ClaimVerifyResponse {
   input_fact_ids: string[];
   citations: FinancialCitationRef[];
   comparability_warnings: string[];
+  corporate_action_warnings?: string[];
+  data_adjustment_note?: string;
+  sample_size_warning?: string | null;
   limitations: string[];
   llm_used: boolean;
 }
@@ -527,6 +530,7 @@ export interface ForecastModelRow {
     n: number;
     horizon: number;
     mean_loss_diff: number;
+    improvement_ci_95?: number[] | null;
     dm_stat: number | null;
     p_value: number | null;
     holm_adjusted_p_value: number | null;
@@ -558,11 +562,23 @@ export interface ForecastModelRow {
     underpowered: boolean;
     note: string;
   }>;
+  calibration_comparison?: Array<{
+    method: string;
+    n: number;
+    coverage_80?: number;
+    coverage_80_ci_95?: number[];
+    coverage_95?: number;
+    coverage_95_ci_95?: number[];
+    avg_width_95?: number;
+    interval_score_95?: number;
+    note: string;
+  }>;
 }
 
 export interface ForecastValidationResponse {
   run_id: string;
   code_version: string;
+  calendar_version?: string;
   ticker: string;
   exchange: string;
   target: ForecastTargetType;
@@ -598,6 +614,9 @@ export interface ForecastValidationResponse {
     lower_95: number | null;
     upper_95: number | null;
   }>;
+  corporate_action_warnings?: string[];
+  data_adjustment_note?: string;
+  sample_size_warning?: string | null;
   limitations: string[];
   generated_at: string;
   llm_used: boolean;

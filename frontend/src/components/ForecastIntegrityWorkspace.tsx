@@ -22,7 +22,7 @@ export function ForecastIntegrityWorkspace() {
   const [target, setTarget] = useState<ForecastTargetType>('adjusted_price')
   const [horizon, setHorizon] = useState<1 | 5 | 20 | 60>(5)
   const [mode, setMode] = useState<ForecastValidationMode>('expanding')
-  const [period, setPeriod] = useState<'1y' | '2y' | '5y'>('2y')
+  const [period, setPeriod] = useState<'1y' | '2y' | '5y'>('5y')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState<ForecastValidationResponse | null>(null)
@@ -158,8 +158,24 @@ export function ForecastIntegrityWorkspace() {
               Run ID: <code>{result.run_id}</code> · Origins evaluated: <strong>{result.origins_evaluated}</strong> (
               {result.holdout_origins} holdout) · Baseline: <code>{result.baseline_model}</code> · Data:{' '}
               {result.data_quality.observations} obs ({result.data_quality.start_date} → {result.data_quality.end_date}) ·
-              SHA-256: <code>{result.data_quality.provenance?.data_sha256.slice(0, 12) ?? 'N/A'}</code>
+              SHA-256: <code>{result.data_quality.provenance?.data_sha256.slice(0, 12) ?? 'N/A'}</code> ·
+              Calendar: <code>{result.calendar_version ?? 'nse-cal-2024-2027-v1'}</code>
             </div>
+            {result.data_adjustment_note ? (
+              <div className="small muted" style={{ marginTop: '0.2rem' }}>
+                <strong>Adjustment basis:</strong> {result.data_adjustment_note}
+              </div>
+            ) : null}
+            {result.sample_size_warning ? (
+              <div className="small" style={{ color: '#b06000', marginTop: '0.25rem' }}>
+                <strong>Sample warning:</strong> {result.sample_size_warning}
+              </div>
+            ) : null}
+            {result.corporate_action_warnings && result.corporate_action_warnings.length > 0 ? (
+              <div className="small" style={{ color: '#7b1fa2', marginTop: '0.25rem' }}>
+                <strong>Corporate actions:</strong> {result.corporate_action_warnings.join(' | ')}
+              </div>
+            ) : null}
           </div>
 
           {/* C. Validation Report Table */}
@@ -174,7 +190,7 @@ export function ForecastIntegrityWorkspace() {
                     <th>RMSE</th>
                     <th>{result.target === 'adjusted_price' ? 'MASE' : result.target === 'log_return' ? 'Dir Acc' : 'QLIKE'}</th>
                     <th>80% / 95% PI Cov.</th>
-                    <th>DM p (Holm)</th>
+                    <th>DM p (Holm) / 95% CI</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -206,7 +222,7 @@ export function ForecastIntegrityWorkspace() {
                         </td>
                         <td className="small">
                           {r.dm_test?.holm_adjusted_p_value !== null && r.dm_test?.holm_adjusted_p_value !== undefined
-                            ? r.dm_test.holm_adjusted_p_value.toFixed(4)
+                            ? `${r.dm_test.holm_adjusted_p_value.toFixed(4)}${r.dm_test.improvement_ci_95 ? ` [${r.dm_test.improvement_ci_95[0].toFixed(2)}, ${r.dm_test.improvement_ci_95[1].toFixed(2)}]` : ''}`
                             : '—'}
                         </td>
                       </tr>
@@ -264,6 +280,19 @@ export function ForecastIntegrityWorkspace() {
               <div className="muted" style={{ marginTop: '0.25rem' }}>
                 {result.model_results[0].diagnostics.ljung_box_note} {result.model_results[0].diagnostics.stationarity_note}
               </div>
+              {result.model_results[0].calibration_comparison &&
+              result.model_results[0].calibration_comparison.length > 0 ? (
+                <div style={{ marginTop: '0.45rem' }}>
+                  <strong>Interval calibration ({result.model_results[0].model}):</strong>{' '}
+                  {result.model_results[0].calibration_comparison
+                    .filter((c) => c.n > 0)
+                    .map(
+                      (c) =>
+                        `${c.method} (n=${c.n}, 95%=${((c.coverage_95 ?? 0) * 100).toFixed(1)}% CI [${((c.coverage_95_ci_95?.[0] ?? 0) * 100).toFixed(0)}–${((c.coverage_95_ci_95?.[1] ?? 0) * 100).toFixed(0)}%], IS95=${c.interval_score_95?.toFixed(2)})`,
+                    )
+                    .join(' · ')}
+                </div>
+              ) : null}
               {result.model_results[0].regimes.length > 0 ? (
                 <div style={{ marginTop: '0.4rem' }}>
                   <strong>Point-in-time regimes:</strong>{' '}

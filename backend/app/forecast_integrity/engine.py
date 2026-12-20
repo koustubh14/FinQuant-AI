@@ -10,6 +10,9 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
+from app.forecast_integrity.calendar import CALENDAR_VERSION, nse_future_dates
+from app.forecast_integrity.calibration import compare_calibration_methods
+from app.forecast_integrity.corporate_actions import apply_corporate_action_guard
 from app.forecast_integrity.data_quality import validate_market_series
 from app.forecast_integrity.diagnostics import (
     apply_holm_bonferroni,
@@ -38,7 +41,7 @@ from app.forecast_integrity.schemas import (
     ValidationMode,
 )
 
-CODE_VERSION = "phase3-1.0.0"
+CODE_VERSION = "phase3.1-1.0.0"
 
 
 def _classify_regime_point_in_time(prices_up_to_origin: np.ndarray) -> str:
@@ -128,13 +131,14 @@ def run_walk_forward_validation(
     rolling_window: int = 160,
     models: list[str] | None = None,
     seasonal_period: int | None = None,
-    max_origins: int = 24,
+    max_origins: int = 120,
 ) -> ForecastValidationResponse:
     """Execute strict chronological walk-forward validation with zero look-ahead."""
     run_id = f"FC-{uuid.uuid4().hex[:12]}"
     now_iso = datetime.now(timezone.utc).isoformat()
+    guarded_frame, ca_warnings, ca_meta = apply_corporate_action_guard(ticker, frame)
     prices, quality = validate_market_series(
-        frame,
+        guarded_frame,
         symbol=ticker,
         exchange=exchange,
         provider=provider,
@@ -151,6 +155,7 @@ def run_walk_forward_validation(
         return ForecastValidationResponse(
             run_id=run_id,
             code_version=CODE_VERSION,
+            calendar_version=CALENDAR_VERSION,
             ticker=ticker,
             exchange=exchange,
             target=target,
@@ -160,6 +165,8 @@ def run_walk_forward_validation(
             overall_trust_status="VALIDATION_FAILED",
             headline_conclusion="Market data validation failed; refusing to produce unreliable forecasts.",
             data_quality=quality,
+            corporate_action_warnings=ca_warnings,
+            corporate_action_metadata=ca_meta,
             limitations=quality.errors,
             generated_at=now_iso,
         )
@@ -284,6 +291,15 @@ def run_walk_forward_validation(
             np.asarray(b["u95"]),
         )
         diag = compute_diagnostics(resids)
+        calib_comp = compare_calibration_methods(
+            act,
+            prd,
+            np.asarray(b["l80"]),
+            np.asarray(b["u80"]),
+            np.asarray(b["l95"]),
+            np.asarray(b["u95"]),
+            floor_positive=(target in {"adjusted_price", "volatility"}),
+        )
 
         # Regime breakdown (point-in-time labels only!)
         reg_rows: list[RegimePerformance] = []
@@ -332,6 +348,7 @@ def run_walk_forward_validation(
                 interval_metrics=i_met,
                 dm_test=dm,
                 diagnostics=diag,
+                calibration_comparison=calib_comp,
                 regimes=reg_rows,
             )
         )
@@ -366,14 +383,14 @@ def run_walk_forward_validation(
     fwd_preds, fwd_resid = forecast_series(
         best_model, vals, horizon, target=target, seasonal_period=seasonal_period
     )
-    future_dates = pd.bdate_range(series.index[-1] + pd.offsets.BDay(), periods=horizon)
+    future_dates = nse_future_dates(series.index[-1].date(), horizon)
     fwd_points = []
     for step_i, (dt, val) in enumerate(zip(future_dates, fwd_preds), start=1):
         l80, u80, l95, u95 = _interval_bounds(float(val), fwd_resid, step_i, target)
         fwd_points.append(
             LiveForecastPoint(
                 step=step_i,
-                target_date_estimate=dt.date().isoformat(),
+                target_date_estimate=dt.isoformat(),
                 predicted=round(float(val), 6),
                 lower_80=round(l80, 6),
                 upper_80=round(u80, 6),
@@ -385,6 +402,7 @@ def run_walk_forward_validation(
     return ForecastValidationResponse(
         run_id=run_id,
         code_version=CODE_VERSION,
+        calendar_version=CALENDAR_VERSION,
         ticker=ticker,
         exchange=exchange,
         target=target,
@@ -401,9 +419,17 @@ def run_walk_forward_validation(
         model_results=rows,
         sample_origins=sample_origins,
         forward_forecast=fwd_points,
+        corporate_action_warnings=ca_warnings,
+        corporate_action_metadata=ca_meta,
+        sample_size_warning=(
+            f"Small out-of-sample evaluation window ({len(origins)} origins < 100 target). "
+            "Treat statistical significance and coverage estimates as provisional."
+            if len(origins) < 100
+            else None
+        ),
         limitations=[
             "Forecast outputs are statistical research artifacts — NEVER actionable investment advice.",
-            "Future dates are weekday estimates, not official NSE/BSE holiday-adjusted trading calendars.",
+            f"Target dates use offline NSE holiday calendar ({CALENDAR_VERSION}); 2027 dates beyond statutory holidays are projected.",
             "Prediction intervals are residual-based (not guaranteed finite-sample coverage during volatility shocks).",
             "Adjusted historical prices may be revised by Yahoo Finance; this is not exchange-certified tick data.",
             "Fundamental forecasts are kept strictly separate from market-price/return/volatility forecasts.",

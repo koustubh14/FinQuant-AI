@@ -6,6 +6,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.core.exceptions import AnalysisError
 from app.data.market_data import YahooProvider
+from app.forecast_integrity.calendar import CALENDAR_VERSION
+from app.forecast_integrity.corporate_actions import CORPORATE_ACTION_RULES
 from app.forecast_integrity.engine import CODE_VERSION, run_walk_forward_validation
 from app.forecast_integrity.models import BASELINE_MODELS, CANDIDATE_MODELS
 from app.forecast_integrity.schemas import (
@@ -43,10 +45,12 @@ def _resolve_yahoo_symbol(ticker: str) -> tuple[str, str]:
 def forecast_status(store: ForecastAuditStore = Depends(get_forecast_store)):
     return {
         "status": "ok",
-        "phase": "phase-3-forecast-integrity",
+        "phase": "phase-3.1-forecast-validation",
         "code_version": CODE_VERSION,
+        "calendar_version": CALENDAR_VERSION,
         "zero_cost_compliant": True,
         "llm_used": False,
+        "corporate_action_rules_count": len(CORPORATE_ACTION_RULES),
         "targets": ["adjusted_price", "log_return", "volatility"],
         "horizons_trading_days": [1, 5, 20, 60],
         "validation_modes": ["expanding", "rolling", "holdout"],

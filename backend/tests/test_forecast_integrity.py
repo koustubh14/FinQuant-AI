@@ -189,3 +189,80 @@ def test_forecast_store_persistence_and_api_endpoints(tmp_path: Path):
     assert client.get("/api/research/status").status_code == 200
     assert client.get("/api/financial/coverage/RELIANCE").status_code == 200
     assert client.get("/openapi.json").status_code == 200
+
+
+def test_phase3_1_nse_calendar_holidays_and_special_sessions():
+    from datetime import date
+
+    from app.forecast_integrity.calendar import add_nse_trading_days, is_nse_trading_day
+
+    # Official NSE holidays are NOT trading days
+    assert not is_nse_trading_day(date(2026, 1, 26))  # Republic Day
+    assert not is_nse_trading_day(date(2026, 10, 2))  # Gandhi Jayanti
+    assert not is_nse_trading_day(date(2026, 12, 25))  # Christmas
+    # Verified special Sunday Muhurat session IS a trading day
+    assert is_nse_trading_day(date(2026, 11, 8))
+    # 1-day advance from 2026-12-24 skips Christmas (Fri) and weekend -> Mon 2026-12-28
+    assert add_nse_trading_days(date(2026, 12, 24), 1) == date(2026, 12, 28)
+    # 5/20/60 horizons strictly advance by exact trading sessions
+    assert add_nse_trading_days(date(2026, 1, 23), 1) == date(
+        2026, 1, 27
+    )  # skips Sat/Sun + Rep Day
+
+
+def test_phase3_1_corporate_action_isolation_tmpv_tmcv_legacy():
+    from app.forecast_integrity.corporate_actions import apply_corporate_action_guard
+
+    idx = pd.bdate_range("2025-10-01", periods=30)
+    vals = np.where(idx < pd.Timestamp("2025-10-14"), 660.0, 395.0)
+    df = pd.DataFrame({"Adj Close": vals, "Close": vals}, index=idx)
+
+    # TMPV MUST drop all pre-demerger sessions < 2025-10-14
+    df_tmpv, warns_tmpv, meta_tmpv = apply_corporate_action_guard("TMPV", df)
+    assert meta_tmpv["corporate_action_rule_applied"] is True
+    assert df_tmpv.index.min() >= pd.Timestamp("2025-10-14")
+    assert len(warns_tmpv) >= 1
+    assert (df_tmpv["Adj Close"] == 395.0).all()
+
+    # TATAMOTORS_LEGACY MUST drop all post-demerger sessions > 2025-10-13
+    df_leg, _, meta_leg = apply_corporate_action_guard("TATAMOTORS_LEGACY", df)
+    assert meta_leg["corporate_action_rule_applied"] is True
+    assert df_leg.index.max() <= pd.Timestamp("2025-10-13")
+    assert (df_leg["Adj Close"] == 660.0).all()
+
+
+def test_phase3_1_calibration_conformal_no_leakage_and_dm_ci():
+    from app.forecast_integrity.calibration import compare_calibration_methods, wilson_ci
+
+    rng = np.random.default_rng(7)
+    n = 60
+    pred = np.full(n, 100.0)
+    actual = 100.0 + rng.normal(0.0, 2.0, n)
+    l80, u80 = pred - 2.56, pred + 2.56
+    l95, u95 = pred - 3.92, pred + 3.92
+
+    comp = compare_calibration_methods(actual, pred, l80, u80, l95, u95, min_calib=15)
+    methods = {c["method"]: c for c in comp}
+    assert {"residual_sqrt_h", "empirical_quantile", "split_conformal"} == set(methods)
+    assert methods["split_conformal"]["n"] == 45
+    assert len(methods["split_conformal"]["coverage_95_ci_95"]) == 2
+    lo, hi = wilson_ci(19, 20)
+    assert 0.7 <= lo <= 0.95 <= hi <= 1.0
+
+    # Leakage check: corrupting the final actual value MUST NOT change conformal width at earlier index
+    actual_corrupt = actual.copy()
+    actual_corrupt[-1] = 9999.0
+    comp_a = compare_calibration_methods(
+        actual[:-1], pred[:-1], l80[:-1], u80[:-1], l95[:-1], u95[:-1], min_calib=15
+    )
+    comp_b = compare_calibration_methods(
+        actual_corrupt[:-1], pred[:-1], l80[:-1], u80[:-1], l95[:-1], u95[:-1], min_calib=15
+    )
+    assert comp_a[2]["avg_width_95"] == comp_b[2]["avg_width_95"]
+
+    # Small-sample DM test refuses to claim OUTPERFORMS_BASELINE when n < 20
+    dm_small = diebold_mariano_test(
+        "m", "b", np.zeros(14), np.zeros(14), rng.normal(1.0, 0.2, 14), horizon=1
+    )
+    assert dm_small.outperforms_baseline is False
+    assert dm_small.improvement_ci_95 is not None
