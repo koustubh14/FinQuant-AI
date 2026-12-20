@@ -260,3 +260,62 @@ export const generateUnifiedReport = (payload: {
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify(payload),
   })
+
+// --- Phase 1 Market Terminal APIs ---
+import type {
+  CommercialPlansResponse,
+  HistoryRange,
+  IndiaResearchAskResponse,
+  MarketHistoryResponse,
+  MarketMoversResponse,
+  MarketOverviewResponse,
+  MarketQuote,
+  MarketSearchResult,
+} from '../types'
+
+export const getMarketsOverview = () =>
+  requestJson<MarketOverviewResponse>('/api/markets/overview')
+
+export const getMarketsQuotes = (symbols: string[]) =>
+  requestJson<{ quotes: MarketQuote[]; partial_failures: Array<{ symbol: string; error: string }> }>(
+    `/api/markets/quotes?symbols=${encodeURIComponent(symbols.join(','))}`,
+  )
+
+export const getMarketsHistory = (symbol: string, range: HistoryRange = '3M') =>
+  requestJson<MarketHistoryResponse>(
+    `/api/markets/history/${encodeURIComponent(symbol)}?range=${encodeURIComponent(range)}`,
+  )
+
+export const searchMarkets = (q: string) =>
+  requestJson<{ query: string; results: MarketSearchResult[]; scope_note: string }>(
+    `/api/markets/search?q=${encodeURIComponent(q)}`,
+  )
+
+export const getMarketsMovers = () =>
+  requestJson<MarketMoversResponse>('/api/markets/movers')
+
+// --- Phase 2 India Research Synthesis ---
+export const askIndiaResearch = (payload: {
+  query: string
+  ticker?: string
+  financial_years?: string[]
+  document_types?: string[]
+  reporting_basis?: 'consolidated' | 'standalone' | 'all'
+  top_k?: number
+}) =>
+  requestJson<IndiaResearchAskResponse>('/api/research/ask', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+
+// --- Phase 3 Commercial Foundations ---
+export const getCommercialPlans = () =>
+  requestJson<CommercialPlansResponse>('/api/commercial/plans')
+
+export const submitWaitlist = (payload: { email: string; name?: string; role?: string; consent: boolean }) =>
+  requestJson<{ status: string; persistence: string; message: string }>('/api/commercial/waitlist', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })

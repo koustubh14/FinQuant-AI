@@ -909,3 +909,160 @@ export interface RebalanceComparisonItem {
   gross: { total_return: number; annualized_return: number; annualized_volatility: number; max_drawdown: number; var_95_1d: number; cvar_95_1d: number };
   net: { total_return: number; annualized_return: number; annualized_volatility: number; max_drawdown: number; var_95_1d: number; cvar_95_1d: number };
 }
+
+// --- Phase 1 Market Terminal ---
+export type FreshnessState =
+  | 'Live'
+  | 'Delayed'
+  | 'End-of-day'
+  | 'Historical'
+  | 'Stale'
+  | 'Unavailable';
+
+export type HistoryRange = '1W' | '1M' | '3M' | '6M' | '1Y' | '3Y' | '5Y';
+
+export interface MarketQuote {
+  symbol: string;
+  yahoo_symbol: string;
+  name: string;
+  exchange: string;
+  sector: string | null;
+  industry: string | null;
+  isin: string | null;
+  is_index: boolean;
+  is_active: boolean;
+  currency: string;
+  price: number | null;
+  previous_close: number | null;
+  daily_change: number | null;
+  daily_change_pct: number | null;
+  return_1w_pct: number | null;
+  return_1m_pct: number | null;
+  return_3m_pct: number | null;
+  market_cap: number | null;
+  volume: number | null;
+  sparkline: number[];
+  as_of_ist: string | null;
+  provider: string;
+  freshness: FreshnessState;
+  commercial_use_licensed: boolean;
+  official_ir_url: string | null;
+  corporate_action_note: string | null;
+  error: string | null;
+}
+
+export interface TrackedUniverseSummary {
+  label: string;
+  tracked_count: number;
+  advancing: number;
+  declining: number;
+  unchanged: number;
+  unavailable: number;
+  top_gainer: MarketQuote | null;
+  top_decliner: MarketQuote | null;
+  latest_as_of_ist: string | null;
+}
+
+export interface MarketOverviewResponse {
+  indices: MarketQuote[];
+  equities: MarketQuote[];
+  tracked_universe_summary: TrackedUniverseSummary;
+  provider: string;
+  commercial_use_licensed: boolean;
+  development_notice: string | null;
+  generated_at_ist: string;
+  cache_status: string;
+  partial_failures: Array<{ symbol: string; error: string }>;
+}
+
+export interface MarketHistoryPoint {
+  date: string;
+  open: number | null;
+  high: number | null;
+  low: number | null;
+  close: number;
+  volume: number | null;
+}
+
+export interface MarketHistoryResponse {
+  symbol: string;
+  yahoo_symbol: string;
+  name: string;
+  exchange: string;
+  currency: string;
+  range: HistoryRange;
+  interval: string;
+  is_intraday: boolean;
+  supported_ranges: HistoryRange[];
+  points: MarketHistoryPoint[];
+  as_of_ist: string | null;
+  freshness: FreshnessState;
+  provider: string;
+  commercial_use_licensed: boolean;
+  warnings: string[];
+  error: string | null;
+}
+
+export interface MarketSearchResult {
+  symbol: string;
+  yahoo_symbol: string;
+  name: string;
+  exchange: string;
+  sector: string | null;
+  isin: string | null;
+  in_research_corpus: boolean;
+  is_active: boolean;
+  provider: string;
+}
+
+export interface MarketMoversResponse {
+  label: string;
+  gainers: MarketQuote[];
+  decliners: MarketQuote[];
+  most_active: MarketQuote[];
+  volume_available: boolean;
+  as_of_ist: string | null;
+  provider: string;
+  commercial_use_licensed: boolean;
+  partial_failures: Array<{ symbol: string; error: string }>;
+}
+
+// --- Phase 2 India Research Synthesis ---
+export interface IndiaResearchAskResponse {
+  query: string;
+  ticker: string | null;
+  generation_status: 'generated' | 'unavailable' | 'insufficient_evidence' | 'blocked';
+  generation_provider: string;
+  answer: string | null;
+  cited_chunk_ids: string[];
+  invalid_citations_removed: string[];
+  warnings: string[];
+  evidence: IndiaEvidenceItem[];
+  retrieval_ms: number;
+}
+
+// --- Phase 3 Commercial Foundations ---
+export interface PlanDefinition {
+  id: 'free' | 'pro' | 'team';
+  name: string;
+  tagline: string;
+  price_monthly_inr: number;
+  price_annual_inr: number;
+  currency: string;
+  price_status: string;
+  watchlist_limit: number;
+  monthly_research_queries: number;
+  monthly_report_exports: number;
+  max_portfolios: number;
+  team_seats: number;
+  export_enabled: boolean;
+  features: string[];
+}
+
+export interface CommercialPlansResponse {
+  plans: PlanDefinition[];
+  checkout_enabled: boolean;
+  payment_provider: string;
+  price_note: string;
+  waitlist_enabled: boolean;
+}

@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app import __version__
+from app.commercial.api import router as commercial_router
 from app.core.config import settings
 from app.core.exceptions import AnalysisError
 from app.data.market_data import YahooProvider
@@ -45,6 +46,7 @@ app.include_router(forecast_router)
 app.include_router(risk_router)
 app.include_router(platform_router)
 app.include_router(markets_router)
+app.include_router(commercial_router)
 capacity = threading.BoundedSemaphore(4)
 
 

@@ -2,30 +2,30 @@
 
 ## Session Clock
 - **Session Start:** `2026-12-21 03:24:25 IST`
-- **Hard Deadline:** `2026-12-21 10:45:00 IST`
-- **T-minus at start:** `7h 20m` (T-45 feature freeze at `10:00 AM IST`)
+- **Hard Deadline:** `2026-12-21 10:45:00 IST` (T-45 freeze `10:00 AM IST`)
+- **Completed Build & Verification:** `~03:38 IST` (well ahead of deadline!)
 
 ## Phase 0 — Reality Audit & Baseline (`03:24 IST`)
-- **Workspace:** `C:\Users\Admin\.gemini\antigravity\scratch\FinQuant-AI`
 - **PR #9 state:** OPEN (`merged: false`), head `fix/vercel-serverless-storage` (`fec50be`), base `main` (`c7ddf0a`).
-- **Branch created:** `feat/finquant-market-terminal` from `fix/vercel-serverless-storage` (PR #9 untouched).
-- **Preview URL check (`https://finquant-quakw5tvd-krivedi1402-7983s-projects.vercel.app/`):** Protected by Vercel Deployment Protection (returns Vercel Login page without bypass token). Local FastAPI + Vite dev/preview server will be used for live end-to-end browser verification and screenshots.
-- **Stack verified:**
-  - Frontend: React `19.2.0`, TypeScript `5.9.0`, Vite `7.3.8`, Recharts `3.6.0`, Vitest `3.2.7`, `lucide-react` (installed).
-  - Backend: Python 3.14 (pyproject `>=3.12,<3.15`), FastAPI, Pydantic, NumPy, Pandas, SciPy, scikit-learn, yfinance, httpx.
-  - Vercel config (`vercel.json`): `web` (Vite `dist`) + `api` (FastAPI `app.main:app`, `maxDuration: 180`, `includeFiles: app/rag/data/**`, `excludeFiles: tests/**`).
-  - Existing API groups verified: `/api/health`, `/api/analyze`, `/api/rag/*` (legacy AAPL SEC 10-K), `/api/research/*` (India corpus: 7 issuers, 43 manifest docs, 20 extracted, 5,141 chunks), `/api/financial/*` (208 facts in `facts_snapshot.json`, read-only in-memory on Vercel), `/api/claims/verify`, `/api/forecast/*`, `/api/risk/*`, `/api/platform/*`.
-  - Issuer lineage verified: Active tracked universe = `RELIANCE`, `TCS`, `INFY`, `HDFCBANK`, `TMPV`, `TMCV`; historical pre-demerger `TATAMOTORS_LEGACY` (`≤ 2025-10-13`, `INE155A01022`) kept strictly separate.
-- **Baseline checks (on `fec50be`):**
-  - `ruff check backend scripts`: **PASS** (`All checks passed!`)
-  - `npm run typecheck`: **PASS** (0 errors)
-  - `npm test`: **PASS** (`3 files, 6 tests`)
-  - `pytest -q` (from `fec50be`): **PASS** (`144 passed, 2 warnings`)
-  - `npm run build` (from `fec50be`): **PASS** (`vite v7.3.8`, `4.21s`)
+- **Branch:** `feat/finquant-market-terminal` branched from `fix/vercel-serverless-storage` (PR #9 untouched, `main` untouched).
+- **Existing Preview (`https://finquant-quakw5tvd-krivedi1402-7983s-projects.vercel.app/`):** Protected by Vercel Deployment Protection (login screen). Full end-to-end verification run against live local FastAPI + Vite dev servers.
+- **Baseline:** `ruff check` PASS, `tsc --noEmit` PASS, `vitest` 6/6 PASS, `pytest` 144/144 PASS, `vite build` 7.3.8 PASS.
 
-## Milestones
-- [x] **Phase 0:** Clock check, PR #9 check, branch created, `lucide-react` installed, baseline & competitor/regulatory audit complete.
-- [ ] **Phase 1:** Market-data API + provider abstraction, Design System (Light/Dark/System), AppShell + routing, Markets homepage, Discover, Equity Profile, Watchlist, tests, browser QA & `checkpoint/phase-1`.
-- [ ] **Phase 2:** Filings to Insight (India Research workspace + optional server-side Gemini provider, Financials, Quant Lab, Portfolio) & `checkpoint/phase-2`.
-- [ ] **Phase 3–4:** Pricing page, early-access waitlist, server-side plan entitlements/usage metering, auth/persistence schema & migrations, Razorpay billing abstraction + signed webhook tests, Legal DRAFT pages & `checkpoint/phase-3`.
-- [ ] **Phase 5:** Security headers/rate limiting, `/ready`, accessibility/performance audit, GTM/Unit Economics/Customer Discovery/Commercial Readiness docs, final verification & handoff.
+## Milestones Completed
+- [x] **Phase 0:** Clock check, PR #9 check, branch created, `lucide-react` installed, competitor & SEBI/NSE licensing research, docs (`MISSION.md`, `PRODUCT_STRATEGY.md`, `KNOWN_LIMITATIONS.md`).
+- [x] **Phase 1A (`1f839c4`):** Lightweight `/api/markets/*` API (`overview`, `quotes`, `history/{symbol}`, `search`, `movers`), `MarketDataProvider` abstraction + `YahooDevProvider` (`commercial_use_licensed = false`), `InMemoryTTLCache` + optional `UpstashRedisCache`, `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`, IST freshness logic, bounded concurrency & partial-failure handling, `GET /api/ready`, security headers middleware, `test_markets.py`.
+- [x] **Phase 1B–1C:** Single-source-of-truth CSS variable design system (**Light / Dark / System** + no-flash script in `index.html`), `ThemeProvider`, `ThemeToggle`, `AppShell`, `GlobalSearch` (`/` shortcut, arrow/enter nav), `MarketsPage` (`Indian Markets, Decoded.`), `DiscoverPage`, `EquityProfilePage` (themed Recharts `PriceChart` + 7 lazy tabs), `WatchlistPage` (device-local `localStorage`).
+- [x] **Phase 2:** `backend/app/research/generator.py` + `POST /api/research/ask` (India research corpus ONLY; optional server-side Gemini abstraction; citation chunk-ID validation; prompt-injection guard; honest `unavailable` when unconfigured), `ResearchPage` (`Filings to Insight`), `QuantLabPage`, `PortfolioPage`, `test_research_generator.py`.
+- [x] **Phase 3–4:** `backend/app/commercial/*` (`plans.py`, `schema.sql` Postgres DDL, `auth.py` Supabase HS256 JWT verification, `billing.py` Razorpay HMAC webhook + server-side price lookup, `entitlements.py` server-side quota enforcement, `api.py`), `PricingPage` (draft INR hypotheses + Early-Access Waitlist + disabled checkout), `AccountPage`, `LegalPage` (DRAFT legal docs), `test_commercial.py`.
+- [x] **Phase 5:** `.env.example` (placeholders only), `COMMERCIAL_READINESS.md`, `GO_TO_MARKET.md`, `UNIT_ECONOMICS.md`, `CUSTOMER_DISCOVERY.md`, full verification & browser QA fixes (chunk IDs on Equity Profile evidence cards, removed literal backticks in chart subtitle, added mobile GlobalSearch inside drawer).
+
+## Final Verification Evidence
+- `ruff format --check backend scripts`: **122 files already formatted**
+- `ruff check backend scripts`: **All checks passed!**
+- `pytest -q`: **155 passed, 2 warnings** (`58.61s`)
+- `python scripts/security_check.py`: **pass** (`files_with_possible_secrets: []`)
+- `npm run typecheck`: **0 errors**
+- `npm test`: **4 test files, 8 tests passed**
+- `npm run build`: **PASS** (`vite v7.3.8`, `2857 modules`)
+- Live FastAPI `/api/markets/overview`: **4/4 indices + 6/6 active equities**, `partial_failures: []`, `commercial_use_licensed: false`, cache hit verified.
+- Live Browser QA (`1440x900` & `390x844`): **0 console errors**, **0 horizontal overflow**, Light/Dark/System verified with reload persistence, Watchlist verified with reload persistence, `/equity/RELIANCE` chart + Financials + Filings verified, `/research` honest unconfigured Gemini banner verified, `/pricing` verified. Host-verified screenshot saved to `docs/qa/mobile-markets.png`.

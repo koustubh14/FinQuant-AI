@@ -6,6 +6,14 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.core.config import ROOT, is_vercel_runtime
+from app.research.generator import (
+    GeminiResearchProvider,
+    ResearchAnswerProvider,
+    ResearchAskRequest,
+    ResearchAskResponse,
+    is_prompt_injection,
+    validate_citations,
+)
 from app.research.index import IndiaResearchIndex
 from app.research.registry import get_company, load_companies
 from app.research.schemas import ResearchSearchRequest, ResearchSearchResponse
@@ -148,3 +156,102 @@ def search_filings(
     request: ResearchSearchRequest, idx: IndiaResearchIndex = Depends(research_index)
 ):
     return idx.search(request)
+
+
+def get_research_answer_provider() -> ResearchAnswerProvider:
+    return GeminiResearchProvider()
+
+
+@router.post("/ask", response_model=ResearchAskResponse)
+def ask_india_filings(
+    req: ResearchAskRequest,
+    idx: IndiaResearchIndex = Depends(research_index),
+    llm: ResearchAnswerProvider = Depends(get_research_answer_provider),
+):
+    """Retrieve India-corpus filing evidence and optionally synthesize via server-side Gemini."""
+    if is_prompt_injection(req.query):
+        return ResearchAskResponse(
+            query=req.query,
+            ticker=req.ticker.upper() if req.ticker else None,
+            generation_status="blocked",
+            generation_provider="safety_filter",
+            warnings=["Query blocked by deterministic prompt-injection policy."],
+        )
+
+    sres = idx.search(
+        ResearchSearchRequest(
+            query=req.query,
+            ticker=req.ticker.upper() if req.ticker else None,
+            financial_years=req.financial_years or [],
+            document_types=req.document_types or [],
+            reporting_basis=req.reporting_basis,
+            strategy="bm25",
+            top_k=req.top_k,
+        )
+    )
+    if not sres.results:
+        return ResearchAskResponse(
+            query=req.query,
+            ticker=req.ticker.upper() if req.ticker else None,
+            generation_status="insufficient_evidence",
+            generation_provider=llm.provider_name if llm.configured() else "unconfigured",
+            warnings=["No matching evidence passages found in the India research corpus."],
+            evidence=[],
+            retrieval_ms=sres.retrieval_ms,
+        )
+
+    if not llm.configured():
+        return ResearchAskResponse(
+            query=req.query,
+            ticker=req.ticker.upper() if req.ticker else None,
+            generation_status="unavailable",
+            generation_provider="unconfigured",
+            warnings=[
+                "Server-side LLM generation is not configured (GEMINI_API_KEY missing). "
+                "Retrieved filing excerpts are shown directly."
+            ],
+            evidence=sres.results,
+            retrieval_ms=sres.retrieval_ms,
+        )
+
+    try:
+        synth = llm.synthesize(req.query, sres.results)
+        valid_ids, removed_ids = validate_citations(synth.cited_chunk_ids, sres.results)
+        warns = list(synth.warnings)
+        if removed_ids:
+            warns.append(f"Removed unverified citation ID(s): {', '.join(removed_ids)}.")
+        if synth.insufficient_evidence or not synth.answer:
+            return ResearchAskResponse(
+                query=req.query,
+                ticker=req.ticker.upper() if req.ticker else None,
+                generation_status="insufficient_evidence",
+                generation_provider=llm.provider_name,
+                answer=synth.answer,
+                cited_chunk_ids=valid_ids,
+                invalid_citations_removed=removed_ids,
+                warnings=warns,
+                evidence=sres.results,
+                retrieval_ms=sres.retrieval_ms,
+            )
+        return ResearchAskResponse(
+            query=req.query,
+            ticker=req.ticker.upper() if req.ticker else None,
+            generation_status="generated",
+            generation_provider=llm.provider_name,
+            answer=synth.answer,
+            cited_chunk_ids=valid_ids,
+            invalid_citations_removed=removed_ids,
+            warnings=warns,
+            evidence=sres.results,
+            retrieval_ms=sres.retrieval_ms,
+        )
+    except Exception as exc:
+        return ResearchAskResponse(
+            query=req.query,
+            ticker=req.ticker.upper() if req.ticker else None,
+            generation_status="unavailable",
+            generation_provider=llm.provider_name,
+            warnings=[f"LLM synthesis failed ({type(exc).__name__}); evidence excerpts preserved."],
+            evidence=sres.results,
+            retrieval_ms=sres.retrieval_ms,
+        )
