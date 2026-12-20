@@ -13,7 +13,12 @@ from app import __version__
 from app.core.config import settings
 from app.core.exceptions import AnalysisError
 from app.data.market_data import YahooProvider
+from app.financial.api import router as financial_router
+from app.forecast_integrity.api import router as forecast_router
 from app.forecasting.models import MODELS
+from app.rag.schemas import RAGAskRequest, RAGAskResponse
+from app.rag.service import FinancialRAGService
+from app.research.api import router as research_router
 from app.schemas.analysis import AnalysisResult, AnalyzeRequest
 from app.services.analysis import analyze
 from app.services.storage import AnalysisStore
@@ -31,6 +36,9 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )
+app.include_router(research_router)
+app.include_router(financial_router)
+app.include_router(forecast_router)
 capacity = threading.BoundedSemaphore(4)
 
 
@@ -44,6 +52,11 @@ def store():
     if not settings.persistence_enabled:
         return None
     return AnalysisStore(settings.data_dir / "analyses.sqlite3")
+
+
+@lru_cache
+def rag_service():
+    return FinancialRAGService(settings)
 
 
 @app.middleware("http")
@@ -157,3 +170,41 @@ def saved_analysis(analysis_id: UUID, database=Depends(store)):
     if result is None:
         raise AnalysisError("Analysis ID not found.", "not_found", 404)
     return result
+
+
+@app.get("/api/rag/status")
+def rag_status(rag=Depends(rag_service)):
+    return {
+        "ready": rag.store.ready,
+        "zero_cost_compliant": True,
+        "mode": "siliconflow_llm" if rag.hosted_llm_allowed else "extractive",
+        "hosted_llm_enabled": rag.hosted_llm_allowed,
+        "siliconflow_verified_free": settings.siliconflow_verified_free,
+        "llm_provider": "siliconflow",
+        "llm_configured": rag.llm.configured,
+        "llm_model": settings.siliconflow_model,
+        "requires_api_key_for_llm": True,
+        "dense_index_ready": rag.dense_store.load(),
+        "dense_model": rag.dense_store.model_name,
+        "reranker_model": settings.rag_reranker_model,
+        "neural_reranker_enabled": settings.rag_enable_neural_reranker,
+        "default_strategy": settings.rag_retrieval_strategy,
+        "available_strategies": [
+            "bm25",
+            "tfidf",
+            "dense",
+            "hybrid",
+            "rrf",
+            "rrf_mmr",
+            "rrf_reranked",
+        ],
+        "available_tickers": rag.store.available_tickers(),
+        "index_version": rag.store.index_version,
+        "backend": rag.store.backend_name,
+        "chunk_count": len(rag.store.chunks),
+    }
+
+
+@app.post("/api/rag/ask", response_model=RAGAskResponse)
+def ask_rag(request: RAGAskRequest, rag=Depends(rag_service)):
+    return rag.ask(request)

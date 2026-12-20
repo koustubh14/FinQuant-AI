@@ -1,0 +1,28 @@
+{
+  "corpus": "india-phase-1",
+  "golden_set": "backend/evaluations/india_research_golden_set.jsonl",
+  "total_cases": 38,
+  "human_verified_cases": "0/38",
+  "draft_unreviewed_cases": "38/38",
+  "retrieval_ground_truth_note": "Precision@K, Recall@K, Hit Rate@K, MRR@K, and nDCG@K are reported as null until draft labels are reviewed and marked human_verified_label=true.",
+  "ir_metrics": null,
+  "cross_company_leakage": "0/38",
+  "cross_period_leakage": "0/38",
+  "citation_traceability": "139/139",
+  "abstention_accuracy": "10/10 (1.0)",
+  "avg_latency_ms": 1857.18,
+  "indexed_documents": 20,
+  "indexed_chunks": 5141,
+  "failed_or_inaccessible_documents": 9,
+  "failed_document_ids": [
+    "HDFCBANK-AR-FY2025-26",
+    "HDFCBANK-AR-FY2024-25",
+    "TCS-AR-FY2025-26",
+    "TCS-AR-FY2024-25",
+    "INFY-AR-FY2025-26",
+    "INFY-AR-FY2024-25",
+    "TMCV-QR-Q1FY27-IXBRL",
+    "TMCV-QR-Q2FY27-IXBRL",
+    "TMPV-QR-Q2FY27-IXBRL"
+  ]
+}

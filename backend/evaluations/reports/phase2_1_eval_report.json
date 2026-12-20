@@ -1,0 +1,41 @@
+{
+  "generated_at": "2026-12-20T20:00:43.880406+00:00",
+  "phase": "phase-2.1-financial-validation",
+  "zero_cost_compliant": true,
+  "llm_used": false,
+  "human_verified_facts": 0,
+  "human_verified_metrics": 0,
+  "human_verified_claims": 0,
+  "ground_truth_accuracy_reported": null,
+  "honesty_note": "Agent source cross-checks verify raw strings and independent Decimal formulas against original filing text, but are NOT human-verified ground truth. Confirm facts via POST /api/financial/facts/{fact_id}/review or Tab E in the UI.",
+  "source_text_checks": {
+    "numerator": 60,
+    "denominator": 60
+  },
+  "accounting_reconciliations": {
+    "RELIANCE_FY26_BS_A_eq_L_plus_E": true,
+    "RELIANCE_FY25_BS_A_eq_L_plus_E": true,
+    "RELIANCE_FY26_Total_Debt_eq_374421": true,
+    "INFY_FY26_BS_A_eq_L_plus_E": true,
+    "INFY_FY25_BS_A_eq_L_plus_E": true,
+    "INFY_FY26_CF_Net_Change_eq_neg436": true,
+    "INFY_FY25_CF_Net_Change_eq_1115": true
+  },
+  "all_reconciliations_passed": true,
+  "independent_metric_checks": {
+    "numerator": 32,
+    "denominator": 32
+  },
+  "claim_verdict_checks": {
+    "numerator": 32,
+    "denominator": 32
+  },
+  "verdict_distribution": {
+    "CONTRADICTED": 4,
+    "INSUFFICIENT_EVIDENCE": 4,
+    "INVALID_CLAIM": 2,
+    "NOT_COMPARABLE": 1,
+    "PARTIALLY_SUPPORTED": 2,
+    "SUPPORTED": 19
+  }
+}

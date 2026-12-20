@@ -270,6 +270,274 @@ or production monitoring is included. SQLite is for local research, with no
 retention policy yet. See [technical report](docs/TECHNICAL_REPORT.md) and
 [honest scorecard](docs/PROJECT_SCORECARD.md).
 
+## Financial RAG Assistant (₹0 Zero-Cost Hybrid + Local Neural Reranking)
+
+A separate RAG subsystem (`backend/app/rag/`) answers research questions over
+official SEC EDGAR filings with **₹0 recurring inference cost**. Hosted LLM calls
+(SiliconFlow `Qwen/Qwen3-8B`) are **strictly disabled by default**
+(`FINQUANT_RAG_ENABLE_LLM=false`, `FINQUANT_SILICONFLOW_VERIFIED_FREE=false`) and
+never invoked unless explicitly verified free. Quantitative Python calculations
+and `BUY/HOLD/SELL` recommendations are never modified.
+
+```mermaid
+flowchart LR
+  EDGAR[SEC EDGAR AAPL FY2026 10-K] --> LOAD[HTML / PDF Loader]
+  LOAD --> CHUNK[Section-Aware Chunker<br/>Tables Preserved]
+  CHUNK --> BUNDLE[rag_index.json<br/>50 chunks, 129 KB]
+  CHUNK --> FAISS[Persisted Local FAISS Index<br/>BAAI/bge-small-en-v1.5, 384-dim, 77 KB]
+  Q[User Question + Ticker + FY] --> GUARD[Safety & Temporal Guards]
+  GUARD --> FILTER[Pre-Retrieval Metadata Filter<br/>ticker / fiscal_year / doc_type]
+  FILTER --> RET[BM25 + TF-IDF + FAISS Dense]
+  BUNDLE --> RET
+  FAISS --> RET
+  RET --> RRF[Reciprocal Rank Fusion<br/>k=60]
+  RRF --> MMR[Optional MMR Diversity]
+  RRF --> CE[Local CrossEncoder Reranker<br/>ms-marco-MiniLM-L-6-v2]
+  CE --> EXT[Verbatim Extractive Answerer<br/>Parent-Child Context + Conflict Check]
+  EXT --> VER[Citation ID Verification]
+  VER --> API[POST /api/rag/ask]
+  API --> UI[Ask Financial Research Panel]
+```
+
+### Zero-Cost Hardware & Model Profile (Windows 11, 16 GB RAM, CPU / Intel Iris Xe)
+
+| Component | Model / Method | Size / Footprint | Recurring Cost |
+| --- | --- | --- | --- |
+| Dense embeddings | `BAAI/bge-small-en-v1.5` (CPU, L2-normalized) | ~133 MB model, `76.8 KB` FAISS index (`384`-dim) | **₹0** |
+| Neural reranker | `cross-encoder/ms-marco-MiniLM-L-6-v2` (CPU) | ~90 MB model | **₹0** |
+| Sparse retrieval | Okapi BM25 + `scikit-learn` TF-IDF (1–2 n-grams) | Built-in | **₹0** |
+| Answer mode (default) | Verbatim extractive + parent-child expansion + conflict check | Built-in | **₹0** |
+| Hosted LLM (optional) | SiliconFlow `Qwen/Qwen3-8B` | Disabled by default | Requires explicit `FINQUANT_SILICONFLOW_VERIFIED_FREE=true` |
+
+One-time measured local CPU load times (`backend/evaluations/reports/rag_eval_report.json`):
+- `BAAI/bge-small-en-v1.5` load: **`5,775 ms`** (encode 50 chunks once: **`8,078 ms`**)
+- `cross-encoder/ms-marco-MiniLM-L-6-v2` load: **`15,140 ms`**
+
+### Measured 7-Strategy Benchmark (24-Item Golden Set, K=5, Real Local CPU Execution)
+
+Evaluated on `backend/evaluations/rag_golden_set.jsonl` (18 answerable AAPL items +
+6 unanswerable/cross-company/prompt-injection items). Recurring inference cost: **₹0**.
+
+| Strategy | Dense Backend | Reranker Mode | P@5 | R@5 | Hit Rate@5 | MRR@5 | nDCG@5 | Citation Prec. | Abstention | Avg Total ms |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | :---: | ---: |
+| **BM25** | `unavailable` | `none` | `0.2333` | `0.7037` | `0.8333` | `0.6806` | `0.6148` | `1.0000` | `6/6` | `23.06` |
+| **TF-IDF** | `unavailable` | `none` | `0.2000` | `0.6018` | `0.7778` | `0.6500` | `0.5566` | `1.0000` | `6/6` | `22.87` |
+| **Dense (FAISS)** | `faiss:BAAI/bge-small-en-v1.5` | `none` | `0.2333` | `0.6852` | `0.8333` | `0.6083` | `0.5667` | `1.0000` | `6/6` | `52.06` |
+| **Hybrid (Weighted)** | `unavailable` | `none` | `0.2333` | `0.7037` | `0.8333` | `0.6667` | `0.6145` | `1.0000` | `6/6` | `22.38` |
+| **RRF (Sparse+Dense)** | `faiss:BAAI/bge-small-en-v1.5` | `none` | `0.2667` | `0.7407` | `0.8889` | `0.6870` | `0.6433` | `1.0000` | `6/6` | `47.17` |
+| **RRF + MMR** | `faiss:BAAI/bge-small-en-v1.5` | `none` | `0.2444` | `0.7037` | `0.8889` | `0.6685` | `0.6094` | `1.0000` | `6/6` | `46.84` |
+| **RRF + Neural Rerank** | `faiss:BAAI/bge-small-en-v1.5` | **`neural-cross-encoder:cross-encoder/ms-marco-MiniLM-L-6-v2`** | **`0.2889`** | **`0.8241`** | **`0.9444`** | **`0.7426`** | **`0.7155`** | `1.0000` | `6/6` | `1433.20` |
+
+### Local Commands
+
+```powershell
+# Install CPU-only dense/reranker packages (excluded from Vercel runtime)
+uv sync --frozen --group dense
+
+# Build & persist local FAISS index (data/faiss_index/)
+uv run python backend/scripts/build_dense_index.py
+
+# Benchmark all 7 retrieval strategies
+uv run python backend/scripts/evaluate_rag.py --strategy all
+```
+
+### Vercel vs. Local Runtime
+
+- **Local (`uv sync --group dense`):** Full BM25 + TF-IDF + FAISS (`BAAI/bge-small-en-v1.5`) + RRF + CrossEncoder (`ms-marco-MiniLM-L-6-v2`) at **₹0** recurring cost.
+- **Vercel serverless (slim `backend/requirements.txt`):** Runs zero-cost BM25 + TF-IDF + RRF + MMR + explicitly labeled `lexical-overlap-reranker` (no torch/CUDA/FAISS bloat inside the serverless bundle).
+
+### Limitations & Honesty Notes
+
+- **Generation metrics:** `faithfulness` and `answer_relevance` are honestly reported as **`null` (`disabled_zero_cost_compliance`)** because hosted LLM generation is disabled by default.
+- **SiliconFlow verification:** `BAAI/bge-m3` and `BAAI/bge-reranker-v2-m3` do not exist on `api.siliconflow.com/v1` (`HTTP 400`), and `Qwen/Qwen3-8B` is rate-limited (`HTTP 429`) and not verified permanently free.
+- **Citation ID verification:** Guarantees traceability to retrieved chunk IDs, not independent semantic entailment of an interpretation.
+- **Single bundled filing:** Only Apple (`AAPL`) FY2026 Form 10-K (50 chunks) is bundled; `MSFT`/`NVDA` queries intentionally return `no_documents`.
+
+## Phase 1: India-First Financial Evidence Intelligence
+
+In addition to the quantitative research dashboard and the Apple FY2026 10-K Q&A
+subsystem, `backend/app/research/` introduces a **₹0 recurring-cost** India-first
+filing research foundation around five NSE/BSE pilot issuers:
+
+| NSE Symbol | Legal Issuer | BSE / ISIN | Corporate Action Lineage | Corpus Status (Phase 1.2) |
+| --- | --- | --- | --- | --- |
+| `RELIANCE` | Reliance Industries Limited | `500325` / `INE002A01018` | Jio Financial demerger (2023-07-20) | **6/6 Extracted** — 2 ARs + 4 QRs (`447/447` pages, `1,861` chunks) |
+| `TATAMOTORS_LEGACY` | Tata Motors Limited (pre-demerger combined) | `500570` / `INE155A01022` | Valid through **2025-09-30** | **3/3 Extracted** — 80th AR + Q4 FY25 + Q1 FY26 (`1,453` chunks) |
+| `TMPV` | Tata Motors Passenger Vehicles Limited | `500570` / `INE155A01022` | PV/EV/JLR effective **2025-10-01** | **4/7 Extracted** — 81st AR + Q2 FY27 PDF + Q1 FY27 Cons. PDF + Q4 FY26 PR (`1,453` chunks) |
+| `TMCV` | Tata Motors Limited (Commercial Vehicles) | `544569` / `INE1TAE01010` | Demerged **2025-10-01**; renamed **2025-10-29** | **3/5 Extracted** — Q2 FY27 Cons. + Q3 FY26 SA + Q4 FY26 PR (`54` chunks); 2 iXBRL `inaccessible` |
+| `HDFCBANK` | HDFC Bank Limited | `500180` / `INE040A01034` | HDFC Ltd amalgamation (2023-07-01) | **2/8 Extracted** — FY25 & FY26 audited **SEC Form 20-F** (`160` chunks); India ARs/QRs in manual manifest |
+| `INFY` | Infosys Limited | `500209` / `INE009A01021` | — | **2/8 Extracted** — FY25 & FY26 audited **SEC Form 20-F** (`160` chunks); India ARs/QRs in manual manifest |
+| `TCS` | Tata Consultancy Services Limited | `532540` / `INE467B01029` | Not US-listed (no SEC 20-F) | **0/6** — NSE Archive/`tcs.com` blocked; listed in `manual_download_manifest.json` |
+
+**Totals (`backend/app/research/data/index_manifest.json`):** `43` manifest documents → **`20` extracted** (**`5,141` chunks**, **`5,141` persisted FAISS 384-dim vectors**, **`6/7` canonical issuers live**), **`9` inaccessible** (respecting `HTTP 403` / `ReadTimeout` / `WinError 10054`), **`14` pending manual URL**.
+See `backend/app/research/data/manual_download_manifest.json` for exact official URLs, expected filenames, and one-line `--local-pdf` ingestion commands for all remaining `23` blocked/pending India-GAAP filings (including iXBRL HTML extraction via `bs4-ixbrl-v2` preserving context, period, entity, unit, scale, and sign).
+
+### Phase 1 API Endpoints (`/api/research/*`)
+
+- `GET /api/research/companies` · `GET /api/research/companies/{ticker}`
+- `GET /api/research/documents` (paginated, filterable) · `GET /api/research/documents/{document_id}` · `GET /api/research/documents/{document_id}/sections`
+- `GET /api/research/chunks/{chunk_id}`
+- `GET /api/research/status` (corpus freshness, index manifest, failures)
+- `POST /api/research/search` (single-company, multi-year, consolidated/standalone, explicit `peer_tickers`, full SHA-256 lineage, zero LLM)
+
+### Local Phase 1 Commands
+
+```powershell
+# Install CPU-only dense + PDF dependencies (never bundled into Vercel)
+uv sync --frozen --group dense --group pdf
+
+# Full-document ingestion (0 = no page or chunk truncation) and FAISS index build
+uv run python backend/scripts/ingest_india_corpus.py --max-pages 0 --max-chunks-per-doc 0 --build-faiss
+
+# Manually ingest a downloaded official PDF for a blocked issuer (e.g., TCS)
+uv run python backend/scripts/ingest_india_corpus.py --document-id TCS-AR-FY2025-26 --local-pdf path\to\tcs-ar-2025-26.pdf --build-faiss
+
+# Evaluate the 36-case draft India golden set
+uv run python backend/scripts/evaluate_india_research.py
+```
+
+### Phase 1 Evaluation Status (`backend/evaluations/reports/india_phase1_eval_report.json`)
+
+- **36 draft evaluation cases** (`0/36` human-verified → `Precision@K`, `Recall@K`, `Hit Rate@K`, `MRR@K`, `nDCG@K` honestly reported as **`null`** until human review).
+- **Cross-company leakage:** `0/36`
+- **Cross-period leakage:** `0/36`
+- **Citation traceability:** `90/90` (100% traced to real indexed chunks & documents)
+- **Corpus:** `12` extracted official PDFs (`4,764` chunks), `6` HTTP 403 `inaccessible`, `12` quarterly slots `pending_manual_url`, persisted local FAISS (`BAAI/bge-small-en-v1.5`, `384`-dim) + local neural CrossEncoder (`cross-encoder/ms-marco-MiniLM-L-6-v2`).
+- **Known gap:** `HDFCBANK`, `TCS`, and `INFY` require manual browser download and `--local-pdf` ingestion due to `HTTP 403` access controls. Phase 1 is **not yet complete** for those three issuers.
+
+## Phase 2: Financial Intelligence & Deterministic Claim Verification
+
+Built on top of Phase 1 (`backend/app/financial/`), Phase 2 converts real filing
+disclosures into normalized, traceable **`Decimal`** financial facts and provides
+a **deterministic, zero-LLM** computation and claim-verification engine
+(`llm_used = false`, **₹0 recurring cost**).
+
+### Architecture & Modules
+
+- **`schemas.py`** — Typed `FinancialFact` (30+ provenance, normalization, basis, accounting standard, audit, and restatement fields using exact `Decimal`), `ComputedMetric`, `ClaimVerifyResponse`, `StatementResponse`, `CoverageResponse`.
+- **`taxonomy.py`** — Income Statement (11), Balance Sheet (9), Cash Flow (5), and a **separate Banking metric family** (`interest_income`, `interest_expense`, `net_interest_income`, `provisions_credit_losses`, `net_interest_margin`, `gross_npa`, `net_npa`, `capital_adequacy_ratio`, `tier1_capital_ratio`, `casa_ratio`, `advances`, `deposits`).
+- **`normalizer.py`** — Indian/international `Decimal` parser, exact scale factors (`unit`, `thousand`, `lakh`, `million`, `crore`, `billion`), and strict `check_comparability()` guards (entity/corporate-action lineage, consolidated/standalone, currency, instant/duration, granularity, accounting standard).
+- **`extractor.py`** — Programmatic parser over indexed `corpus_index.json` chunks (zero hardcoded numbers). Fixes two real data-integrity bugs caught during audit:
+  1. `INFY` Form 20-F `tbl8` is verified as **USD millions** (overriding Phase 1's mislabeled `rs in millions` caption).
+  2. `HDFCBANK` Form 20-F `tbl17` splits strictly after the first `|` so footnote references like `(7)`, `(10)`, `(11)` are never parsed as values (`FY2025-26` CAR=`19.71%`, Tier I=`17.73%`, NIM=`3.6%`, Gross NPA=`1.2%`).
+- **`formulas.py`** — Exact `Decimal` formulas (`v1.0.0`): `revenue_growth`, `pat_growth`, `operating_margin`, `net_profit_margin`, `debt_to_equity`, `current_ratio`, `free_cash_flow` (`CFO - |CapEx|`), `debt_growth`, `nii_growth`, `deposits_growth`, `advances_growth`, with zero/negative denominator guards and full `input_fact_ids` + citation lineage.
+- **`claims.py`** — Deterministic template-based claim verifier returning `SUPPORTED`, `CONTRADICTED`, `PARTIALLY_SUPPORTED`, `INSUFFICIENT_EVIDENCE`, `NOT_COMPARABLE`, or `INVALID_CLAIM` with explicit tolerances (`±0.5 pp`). Missing evidence is never marked `CONTRADICTED`.
+- **`store.py`** — Persistent SQLite store (`data/financial_facts.sqlite3`, gitignored) + committed portable snapshot (`backend/app/financial/data/facts_snapshot.json`) with SHA-256 deduplication, restatement versioning, and `fact_audit_history`.
+
+### Actual Extracted Corpus (`backend/app/financial/data/facts_snapshot.json`)
+
+**168 unique traceable facts** (`94` IndAS, `66` SEC Form 20-F US GAAP, `8` SEC Form 20-F IFRS):
+
+| Issuer | Facts | Statement Breakdown / Basis | Known Gaps |
+| --- | ---: | --- | --- |
+| `HDFCBANK` | **66** | Banking (`30`), Balance Sheet (`18`), Income Statement (`18`) — SEC Form 20-F US GAAP (`FY2023-24`–`FY2025-26`) | Net NPA % & CASA ratio not tabulated in summary table; Indian RBI filings pending manual download |
+| `RELIANCE` | **56** | Consolidated IndAS P&L/BS/CF (`FY2024-25`–`FY2025-26`), Standalone BS, Q1/Q2 FY27 | — |
+| `TATAMOTORS_LEGACY` | **16** | Pre-demerger Consolidated & Standalone P&L (`FY2023-24`–`FY2024-25`) | Valid only through `2025-09-30`; never merged with `TMPV`/`TMCV` |
+| `TMPV` | **15** | Post-demerger Standalone P&L, Consolidated Operating CF (81st AR), Q2 FY27 Standalone | FY25 CF includes CV undertaking; FY26 includes CV only Q1 |
+| `INFY` | **8** | Consolidated SEC Form 20-F IFRS (`FY2024-25`–`FY2025-26`, **USD millions**) | Full BS/CF tables pending deeper 20-F extraction / manual India AR |
+| `TMCV` | **7** | Q2 FY27 Consolidated & Q3 FY26 Standalone (`IndAS`, `₹ crore`) | Full annual report not yet indexed |
+| `TCS` | **0** | `coverage_level = none` | Not US-listed; NSE/`tcs.com` blocked automated access |
+
+### Phase 2 API Endpoints
+
+- `GET /api/financial/facts/{ticker}`
+- `GET /api/financial/statements/{ticker}`
+- `GET /api/financial/metrics/{ticker}`
+- `POST /api/financial/compare`
+- `POST /api/financial/calculate`
+- `POST /api/claims/verify`
+- `GET /api/financial/coverage/{ticker}`
+
+### Phase 2 Draft Evaluation (`backend/evaluations/reports/phase2_eval_report.json`)
+
+- **90 draft structured financial facts** (`human_verified = 0`) in `backend/evaluations/financial_facts_draft.jsonl`.
+- **54 draft claim-verification cases** (`human_verified = 0`) in `backend/evaluations/claim_verification_draft.jsonl`.
+- **Draft self-consistency (NOT human-verified ground truth):** `54/54` (`ground_truth_accuracy_reported = null`), abstention/guard consistency `11/11`, claims with citations `45/54` (remaining 9 are unindexed/invalid claims), total runtime `29.07 ms` (`0.538 ms/claim`).
+
+### Local Phase 2 Commands
+
+```powershell
+# Extract structured facts from Phase 1 corpus into SQLite + JSON snapshot
+uv run python backend/scripts/extract_financial_facts.py
+
+# Generate draft evaluation JSONL files and run deterministic claim benchmark
+uv run python backend/scripts/evaluate_phase2.py
+```
+
+### Frontend Workspace
+
+Added **`FinancialIntelligenceWorkspace.tsx`** (`#financial-intelligence`) with four tabs:
+**A. Financial Statements**, **B. Metric Analysis**, **C. Claim Verification**, and **D. Evidence & Audit Trail** — clearly distinguishing extracted facts, normalized facts, calculated metrics, user claims, and unavailable data. Existing quantitative dashboard, `BUY/HOLD/SELL` logic, `/api/analyze`, `/api/rag/*`, and `/api/research/*` remain untouched.
+
+### Phase 2.1: Financial Data Validation & Accounting Integrity
+
+- **Expanded Corpus (`208` unique traceable facts, up from `168`):**
+  - `RELIANCE`: **`76`** facts (added Standalone P&L p.59 & Standalone CF p.61 alongside Consolidated P&L/BS/CF + Q1/Q2 FY27).
+  - `INFY`: **`28`** facts (extracted full audited IFRS USD Consolidated Balance Sheet & Cash Flow Statement from official SEC Form 20-F HTML; `A = L + E` and `CFO + CFI + CFF = Net Change` reconcile exactly).
+  - `HDFCBANK`: **`66`** facts (added `credit_to_deposit_ratio = 99.97%` for `FY2025-26`; `Net NPA %` and `CASA ratio` explicitly reported missing — never inferred).
+- **Immutable Human Fact Review Workflow:**
+  - `GET /api/financial/review/queue` · `POST /api/financial/facts/{fact_id}/review` · `GET /api/financial/facts/{fact_id}/reviews` · `GET /api/financial/audit`
+  - SQLite table `fact_human_reviews` stores `confirm`, `reject`, `correct_value`, `correct_metric`, `flag_ambiguous_unit`, and `flag_incorrect_period` overlays **without ever overwriting original extracted `raw_value`**.
+  - Added **Tab E (`Human Fact Review`)** and **Tab F (`Coverage Dashboard`)** to `FinancialIntelligenceWorkspace.tsx`.
+- **Banking Formula Separation & Strict Comparability:**
+  - Separate `BANKING_ONLY_FORMULAS` and `INDUSTRIAL_ONLY_FORMULAS` registries; unsuitable ratios return explicit `NOT_APPLICABLE` (`debt_to_equity` on `HDFCBANK`, `credit_to_deposit_ratio` on `RELIANCE`).
+  - Strict cross-standard guard refuses silent mixing of `IndAS`, `SEC_20F_US_GAAP`, `SEC_20F_IFRS`, `US_GAAP`, and `IFRS` without explicit conversion rules.
+  - Coverage dashboard withholds `overall_quality_score` (`null`) whenever essential metrics are missing or facts are not yet human-verified.
+- **Metric-Specific Claim Tolerances:** `±0.5 pp` (growth), `±0.3 pp` (margins), `±0.1 pp` (banking ratios), `±0.2 pp` (`credit_to_deposit_ratio` / `casa_ratio`), `±0.05x` (multiples).
+- **Phase 2.1 Validation Report (`backend/evaluations/reports/phase2_1_eval_report.json`):**
+  - `60/60` source-text string checks (`review_status = "agent_source_checked"`, **`human_verified = 0`** — AI checks are never labeled human-verified ground truth).
+  - `7/7` accounting identity reconciliations passed (`RELIANCE` & `INFY` `A = L + E`, `RELIANCE` total debt `= 374,421`, `INFY` CF net change).
+  - `32/32` independent `Decimal` formula checks matched exactly.
+  - `32/32` hardened claim-verification checks across all 6 verdicts (`SUPPORTED`, `CONTRADICTED`, `PARTIALLY_SUPPORTED`, `INSUFFICIENT_EVIDENCE`, `NOT_COMPARABLE`, `INVALID_CLAIM`).
+
+## Phase 3: Forecast Integrity & Honest Statistical Validation
+
+Built as a separate, CPU-only, **₹0 recurring-cost** subsystem under
+`backend/app/forecast_integrity/` (zero LLM calls, zero heavyweight deep-learning
+frameworks). Existing `/api/analyze`, `BUY/HOLD/SELL` logic, `/api/rag/*`,
+`/api/research/*`, and `/api/financial/*` remain untouched.
+
+### Architecture & Statistical Rigor
+
+- **Separate Forecast Targets:** `adjusted_price` (level), `log_return`, and `volatility` (20-session annualized realized volatility). Fundamental forecasts are strictly excluded.
+- **Horizons:** `1`, `5`, `20`, and `60` **trading days** (never conflated with calendar days).
+- **Point-in-Time Market Data Validation (`data_quality.py`):** Rejects duplicate timestamps, non-positive prices, future timestamps, and missing/NaN observations (no silent forward-fill); flags extreme jumps (`|log return| > 0.35`), large gaps (`≥5` business days), and stale series; records SHA-256 provenance.
+- **Baselines (`BASELINE_MODELS`):** `naive_random_walk`, `historical_mean`, `drift`, `seasonal_naive` (only when periodicity is justified), `hist_vol_baseline`.
+- **Candidate Models (`CANDIDATE_MODELS`):** `ar_bic` (AutoReg AR(p), train-only BIC), `arima_p10` (differenced ARIMA(p,1,0)), `ets_ses` (SciPy-optimized SES), `ets_holt` (Holt Linear Trend), `ridge_lags` (train-only scaler + Ridge(α=10)), `ewma_vol` (RiskMetrics λ=0.94).
+- **Walk-Forward Validation (`engine.py`):** `expanding`, `rolling`, and untouched chronological `holdout`. Strict zero-look-ahead: models, scalers, hyperparameters, residual intervals, and point-in-time market regimes (`high_vol`, `low_vol`, `rising`, `falling`, `sideways`) see only `[:origin]`.
+- **Metrics & Comparison (`metrics.py`, `diagnostics.py`):**
+  - Price: `MAE`, `RMSE`, `sMAPE`, `MASE`, `bias` · Return: `MAE`, `RMSE`, `directional_accuracy`, `mean_error`, baseline-relative improvement · Volatility: `MAE`, `RMSE`, `QLIKE` · Intervals: 80%/95% empirical coverage, width, Gneiting-Raftery Interval Score.
+  - **Diebold-Mariano test** with Newey-West/Bartlett HAC long-run variance for overlapping multi-step horizons + Harvey-Leybourne-Newbold (1997) finite-sample adjustment + **Holm-Bonferroni** multiple-comparison correction.
+  - Diagnostics: ACF (lags 1–10), **Ljung-Box Q-test**, **Engle ARCH-LM heteroskedasticity**, **Variance Ratio VR(2)**, **CUSUM structural break**, lag-1 error persistence.
+  - Explicit trust statuses: `BASELINE_ONLY`, `OUTPERFORMS_BASELINE`, `NO_DEMONSTRATED_EDGE`, `INSUFFICIENT_DATA`, `VALIDATION_FAILED`.
+
+### Actual Live NSE Benchmark (`backend/evaluations/reports/phase3_eval_report.json`)
+
+24 chronological expanding-window origins per instrument/target/horizon (`15.03s` total, ₹0 Yahoo Finance):
+
+| Instrument | Obs (Dates) | Price `h=1, 5, 20` | Log Return `h=5` | Volatility `h=5` | Naive `h=5` Price RMSE / 95% PI Cov |
+| --- | --- | --- | --- | --- | --- |
+| `RELIANCE.NS` | `496` (`2024-12-18..2026-12-18`) | **`NO_DEMONSTRATED_EDGE`** (3/3) | `NO_DEMONSTRATED_EDGE` | `OUTPERFORMS_BASELINE` | `42.08` / `91.7%` |
+| `HDFCBANK.NS` | `496` (`2024-12-18..2026-12-18`) | **`NO_DEMONSTRATED_EDGE`** (3/3) | `NO_DEMONSTRATED_EDGE` | `NO_DEMONSTRATED_EDGE` | `16.15` / `95.8%` |
+| `INFY.NS` | `496` (`2024-12-18..2026-12-18`) | **`NO_DEMONSTRATED_EDGE`** (3/3) | `NO_DEMONSTRATED_EDGE` | `OUTPERFORMS_BASELINE` | `56.78` / `91.7%` |
+| `TCS.NS` | `496` (`2024-12-18..2026-12-18`) | **`NO_DEMONSTRATED_EDGE`** (3/3) | `NO_DEMONSTRATED_EDGE` | `OUTPERFORMS_BASELINE` | `103.01` / `91.7%` |
+| `TMPV.NS`\* | `496` (`2024-12-18..2026-12-18`) | **`NO_DEMONSTRATED_EDGE`** (3/3) | `NO_DEMONSTRATED_EDGE` | `NO_DEMONSTRATED_EDGE` | `20.27` / `100.0%` |
+| `TMCV.NS`\* | `273` (`2025-11-12..2026-12-18`) | **`NO_DEMONSTRATED_EDGE`** (3/3) | `OUTPERFORMS_BASELINE` (`ar_bic`) | `NO_DEMONSTRATED_EDGE` | `21.42` / `95.8%` |
+
+\* *Corporate-action caveat:* `TMCV.NS` contains `273` post-demerger sessions only (small sample). Yahoo Finance maps continuous pre-demerger `INE155A01022` history onto `TMPV.NS`.
+
+### Phase 3 API Endpoints (`/api/forecast/*`) & Frontend
+
+- `GET /api/forecast/status` · `POST /api/forecast/run` · `POST /api/forecast/validate` · `GET /api/forecast/history/{ticker}` · `GET /api/forecast/evaluation/{ticker}` · `GET /api/forecast/baselines/{ticker}` · `GET /api/forecast/diagnostics/{ticker}`
+- Persisted append-only audit store: `data/forecast_audit.sqlite3` (gitignored).
+- Frontend workspace: **`ForecastIntegrityWorkspace.tsx`** (`#forecast-integrity`).
+
+### Local Phase 3 Command
+
+```powershell
+uv run python backend/scripts/evaluate_phase3.py
+```
+
 ## Disclaimer
 
 Research and education only. Results are uncertain, provider data is unaudited,

@@ -1,0 +1,33 @@
+{
+  "corpus_version": "phase1-1.0",
+  "chunking_version": "finchunk-1.0",
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "embedding_dimension": 384,
+  "reranker_model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+  "retrieval_config": {
+    "rrf_k": 60,
+    "candidate_k": 20,
+    "mmr_lambda": 0.7,
+    "min_score": 0.06,
+    "hosted_llm_enabled": false
+  },
+  "index_created_at": "2026-12-20T19:40:07.451925+00:00",
+  "source_document_count": 43,
+  "indexed_document_count": 20,
+  "failed_document_count": 9,
+  "indexed_chunk_count": 5141,
+  "dense_index_ready": true,
+  "companies_indexed": [
+    "HDFCBANK",
+    "INFY",
+    "RELIANCE",
+    "TATAMOTORS_LEGACY",
+    "TMCV",
+    "TMPV"
+  ],
+  "financial_years_indexed": [
+    "FY2024-25",
+    "FY2025-26",
+    "FY2026-27"
+  ]
+}

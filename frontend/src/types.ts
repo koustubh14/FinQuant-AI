@@ -33,3 +33,572 @@ export interface Analysis {
   provenance: {source: string; fetched_at: string; cached: boolean; input_sha256: string; duration_seconds: number; versions: Record<string, string>; assumptions: string[]};
   warnings: string[];
 }
+
+export interface RAGCitation {
+  chunk_id: string;
+  ticker: string;
+  document_title: string;
+  document_type: string;
+  fiscal_year: number;
+  filing_date: string;
+  section: string;
+  page: number | null;
+  source_url: string;
+  score: number;
+  verified: boolean;
+}
+
+export interface RAGEvidence {
+  chunk_id: string;
+  section: string;
+  page: number | null;
+  fiscal_year: number;
+  document_type: string;
+  document_title: string;
+  source_url: string;
+  score: number;
+  excerpt: string;
+  parent_context?: string | null;
+}
+
+export type RetrievalStrategy = 'bm25' | 'tfidf' | 'dense' | 'hybrid' | 'rrf' | 'rrf_mmr' | 'rrf_reranked';
+
+export interface RAGResponse {
+  status: 'answered' | 'insufficient_evidence' | 'no_documents' | 'blocked';
+  answer_mode: 'siliconflow_llm' | 'extractive_fallback' | 'extractive';
+  confidence: 'high' | 'medium' | 'low' | 'none';
+  abstained: boolean;
+  conflicting_disclosures: string[];
+  ticker: string;
+  answer: string;
+  extracted_passages: string[];
+  citations: RAGCitation[];
+  evidence: RAGEvidence[];
+  source_documents: Array<Record<string, string | number | null>>;
+  retrieval: {
+    strategy: RetrievalStrategy;
+    backend: string;
+    dense_backend: string;
+    reranker_mode: string;
+    candidates_considered: number;
+    top_k_requested: number;
+    chunks_retrieved: number;
+    filters_applied: Record<string, string | number>;
+    index_version: string | null;
+    min_score_threshold: number | null;
+    llm_used: boolean;
+    llm_model: string | null;
+    verified_free_only?: boolean;
+  };
+  latency: {
+    retrieval_ms: number;
+    rerank_ms: number;
+    generation_ms: number;
+    extraction_ms: number;
+    total_ms: number;
+  };
+  token_usage?: {
+    prompt_tokens: number;
+    completion_tokens: number;
+    total_tokens: number;
+  } | null;
+  warnings: string[];
+}
+
+export interface RAGStatus {
+  ready: boolean;
+  zero_cost_compliant?: boolean;
+  mode: 'siliconflow_llm' | 'extractive';
+  hosted_llm_enabled?: boolean;
+  siliconflow_verified_free?: boolean;
+  llm_provider: string;
+  llm_configured: boolean;
+  llm_model: string;
+  requires_api_key_for_llm: boolean;
+  dense_index_ready?: boolean;
+  dense_model?: string;
+  reranker_model?: string;
+  neural_reranker_enabled?: boolean;
+  default_strategy: RetrievalStrategy;
+  available_strategies: RetrievalStrategy[];
+  available_tickers: string[];
+  index_version: string | null;
+  backend: string;
+  chunk_count: number;
+}
+
+export interface IndiaCorporateEvent {
+  event_type: string;
+  effective_date: string;
+  record_date: string | null;
+  summary: string;
+  impact_note: string;
+  source_url: string | null;
+}
+
+export interface IndiaCompany {
+  company_id: string;
+  legal_issuer: string;
+  nse_symbol: string;
+  bse_code: string | null;
+  isin: string | null;
+  cin: string | null;
+  exchange: string;
+  sector: string;
+  industry: string;
+  official_ir_url: string;
+  official_exchange_urls: Record<string, string>;
+  aliases: string[];
+  corporate_events: IndiaCorporateEvent[];
+  identity_note: string | null;
+}
+
+export interface IndiaDocument {
+  document_id: string;
+  company_id: string;
+  legal_issuer: string;
+  ticker: string;
+  exchange: string;
+  isin: string | null;
+  document_type: string;
+  financial_year: string;
+  reporting_period_start: string | null;
+  reporting_period_end: string | null;
+  publication_date: string | null;
+  filing_date: string | null;
+  standalone_or_consolidated: string;
+  document_title: string;
+  source_url: string | null;
+  downloaded_at: string | null;
+  sha256_checksum: string | null;
+  file_format: string;
+  page_count: number | null;
+  extraction_status: string;
+  extraction_method: string | null;
+  empty_pages: number[];
+  ocr_required_pages: number[];
+  failure_reason: string | null;
+}
+
+export interface IndiaEvidenceItem {
+  chunk_id: string;
+  parent_chunk_id: string | null;
+  company_id: string;
+  ticker: string;
+  legal_issuer: string;
+  document_id: string;
+  document_title: string;
+  document_type: string;
+  financial_year: string;
+  reporting_period: string | null;
+  consolidated_or_standalone: string;
+  section: string;
+  subsection: string | null;
+  page_start: number | null;
+  page_end: number | null;
+  chunk_type: string;
+  table_title: string | null;
+  units: string | null;
+  source_url: string | null;
+  score: number;
+  rank: number;
+  excerpt: string;
+  parent_context: string | null;
+  lineage: {
+    query: string;
+    chunk_id: string;
+    parent_chunk_id: string | null;
+    section: string;
+    page_start: number | null;
+    page_end: number | null;
+    document_id: string;
+    document_title: string;
+    source_url: string | null;
+    document_checksum: string | null;
+    publication_date: string | null;
+    retrieved_at: string | null;
+  };
+}
+
+export interface IndiaSearchResponse {
+  status: string;
+  evidence_note: string;
+  query: string;
+  tickers_searched: string[];
+  filters_applied: Record<string, unknown>;
+  strategy_requested: RetrievalStrategy;
+  dense_backend: string;
+  reranker_mode: string;
+  llm_used: boolean;
+  deterministic_calculation_available: boolean;
+  candidates_considered: number;
+  retrieval_ms: number;
+  rerank_ms: number;
+  results: IndiaEvidenceItem[];
+  warnings: string[];
+}
+
+export interface IndiaCorpusStatus {
+  phase: string;
+  zero_cost_compliant: boolean;
+  hosted_llm_enabled: boolean;
+  companies_registered: number;
+  documents_in_manifest: number;
+  chunks_indexed: number;
+  failed_or_pending_documents: number;
+  index_manifest: {
+    corpus_version: string;
+    chunking_version: string;
+    embedding_model: string;
+    embedding_dimension: number | null;
+    reranker_model: string;
+    index_created_at: string;
+    source_document_count: number;
+    indexed_document_count: number;
+    failed_document_count: number;
+    indexed_chunk_count: number;
+    dense_index_ready: boolean;
+    companies_indexed: string[];
+    financial_years_indexed: string[];
+  } | null;
+}
+
+// --- Phase 2: Financial Intelligence & Deterministic Claim Verification ---
+
+export type FinancialStatementType = 'income_statement' | 'balance_sheet' | 'cash_flow' | 'banking';
+export type ClaimVerdict =
+  | 'SUPPORTED'
+  | 'CONTRADICTED'
+  | 'PARTIALLY_SUPPORTED'
+  | 'INSUFFICIENT_EVIDENCE'
+  | 'NOT_COMPARABLE'
+  | 'INVALID_CLAIM';
+
+export interface FinancialCitationRef {
+  chunk_id: string | null;
+  document_id: string;
+  document_title: string | null;
+  ticker: string;
+  financial_year: string;
+  page: number | null;
+  section: string | null;
+  source_url: string | null;
+  document_checksum: string | null;
+  verified: boolean;
+  excerpt: string | null;
+}
+
+export interface FinancialFact {
+  fact_id: string;
+  company_id: string;
+  legal_issuer: string;
+  ticker: string;
+  document_id: string;
+  source_document_type: string;
+  source_document_url: string | null;
+  source_checksum: string | null;
+  source_page: number | null;
+  source_section: string;
+  source_chunk_id: string | null;
+  table_title: string | null;
+  original_line_item: string;
+  normalized_metric: string;
+  statement_type: FinancialStatementType;
+  raw_value: string;
+  normalized_value: string;
+  currency: string;
+  unit: string;
+  scale: string;
+  financial_year: string;
+  fiscal_quarter: string | null;
+  consolidated_or_standalone: string;
+  accounting_standard: string;
+  audit_status: string;
+  restatement_status: string;
+  extraction_confidence: number;
+  extraction_method: string;
+  validation_status: string;
+  version: number;
+  extracted_at: string;
+  notes: string | null;
+  review_status?: string;
+  human_verified?: boolean;
+  human_corrected_value?: string | null;
+  human_corrected_metric?: string | null;
+  last_reviewer_id?: string | null;
+  last_reviewed_at?: string | null;
+}
+
+export interface FactReviewQueueItem extends FinancialFact {
+  accounting_origin: string;
+  supporting_passage: string | null;
+  table_or_section: string;
+}
+
+export type FactReviewAction =
+  | 'confirm'
+  | 'reject'
+  | 'correct_value'
+  | 'correct_metric'
+  | 'flag_ambiguous_unit'
+  | 'flag_incorrect_period';
+
+export interface FactReviewRecord {
+  review_id: string;
+  fact_id: string;
+  action: FactReviewAction;
+  resulting_status: string;
+  reviewer_id: string;
+  reason: string;
+  original_raw_value: string;
+  original_metric: string;
+  corrected_raw_value: string | null;
+  corrected_metric: string | null;
+  source_page_checked: number | null;
+  reviewed_at: string;
+}
+
+export interface FinancialStatementRow {
+  normalized_metric: string;
+  display_name: string;
+  original_line_item: string;
+  period_values: Record<string, string>;
+  period_raw_values: Record<string, string>;
+  currency: string;
+  unit: string;
+  accounting_standard: string;
+  audit_status: string;
+  fact_ids: Record<string, string>;
+  source_pages: Record<string, number | null>;
+}
+
+export interface FinancialStatementResponse {
+  ticker: string;
+  company_id: string;
+  legal_issuer: string;
+  statement_type: FinancialStatementType;
+  basis: string;
+  periods: string[];
+  currency: string | null;
+  unit: string | null;
+  accounting_standards: string[];
+  rows: FinancialStatementRow[];
+  warnings: string[];
+  is_banking_issuer: boolean;
+}
+
+export interface ComputedFinancialMetric {
+  metric_id: string;
+  company_id: string;
+  ticker: string;
+  normalized_metric: string;
+  display_name: string;
+  formula_id: string;
+  formula_version: string;
+  formula_expression: string;
+  value: string | null;
+  unit: string;
+  reporting_period: string;
+  comparison_period: string | null;
+  consolidated_or_standalone: string;
+  accounting_standard: string;
+  currency: string;
+  input_fact_ids: string[];
+  source_document_ids: string[];
+  source_chunk_ids: string[];
+  calculated_at: string;
+  validation_status: string;
+  alternative_definition: string | null;
+  warnings: string[];
+  citations: FinancialCitationRef[];
+}
+
+export interface FinancialMetricsResponse {
+  ticker: string;
+  financial_year: string;
+  comparison_year: string | null;
+  basis: string;
+  is_banking_issuer: boolean;
+  metrics_count: number;
+  metrics: ComputedFinancialMetric[];
+  warnings: string[];
+  llm_used: boolean;
+}
+
+export interface ClaimVerifyResponse {
+  verdict: ClaimVerdict;
+  claim: string;
+  ticker: string | null;
+  company_id: string | null;
+  metric: string | null;
+  reporting_period: string | null;
+  comparison_period: string | null;
+  basis: string;
+  claim_direction: string | null;
+  claimed_value: string | null;
+  claimed_unit: string | null;
+  calculated_value: string | null;
+  calculated_unit: string | null;
+  tolerance_applied: string | null;
+  explanation: string;
+  underlying_facts: FinancialFact[];
+  computed_metric: ComputedFinancialMetric | null;
+  formula: string | null;
+  input_fact_ids: string[];
+  citations: FinancialCitationRef[];
+  comparability_warnings: string[];
+  limitations: string[];
+  llm_used: boolean;
+}
+
+export interface FinancialCoverageResponse {
+  ticker: string;
+  company_id: string | null;
+  legal_issuer: string | null;
+  sector: string | null;
+  is_banking_issuer: boolean;
+  documents_registered: number;
+  documents_extracted: number;
+  documents_missing_or_failed: number;
+  facts_extracted: number;
+  metrics_available: string[];
+  financial_years_covered: string[];
+  quarters_covered: string[];
+  bases_covered: string[];
+  accounting_standards: string[];
+  audit_statuses: Record<string, number>;
+  coverage_level: 'substantial' | 'partial' | 'limited' | 'none';
+  overall_quality_score: number | null;
+  quality_score_reason: string | null;
+  missing_metrics: string[];
+  supported_formulas: string[];
+  unsupported_formulas: string[];
+  not_applicable_formulas: string[];
+  period_coverage: Record<
+    string,
+    { facts_count: number; bases: string[]; statements: string[]; human_verified: number }
+  >;
+  human_verified_facts: number;
+  flagged_facts: number;
+  source_notes: string[];
+  missing_gaps: string[];
+  last_extracted_at: string | null;
+}
+
+// --- Phase 3: Forecast Integrity & Honest Statistical Validation ---
+
+export type ForecastTargetType = 'adjusted_price' | 'log_return' | 'volatility';
+export type ForecastValidationMode = 'expanding' | 'rolling' | 'holdout';
+export type ModelTrustStatus =
+  | 'BASELINE_ONLY'
+  | 'OUTPERFORMS_BASELINE'
+  | 'NO_DEMONSTRATED_EDGE'
+  | 'INSUFFICIENT_DATA'
+  | 'VALIDATION_FAILED';
+
+export interface ForecastModelRow {
+  model: string;
+  is_baseline: boolean;
+  description: string;
+  trust_status: ModelTrustStatus;
+  price_metrics: { n: number; mae: number; rmse: number; smape: number | null; mase: number | null; bias: number } | null;
+  return_metrics: {
+    n: number;
+    mae: number;
+    rmse: number;
+    directional_accuracy: number;
+    mean_error: number;
+    baseline_relative_rmse_improvement: number | null;
+  } | null;
+  volatility_metrics: { n: number; mae: number; rmse: number; qlike: number | null } | null;
+  interval_metrics: {
+    n: number;
+    coverage_80: number;
+    coverage_95: number;
+    avg_width_80: number;
+    avg_width_95: number;
+    interval_score_80: number;
+    interval_score_95: number;
+    calibration_note: string;
+  } | null;
+  dm_test: {
+    model: string;
+    baseline: string;
+    n: number;
+    horizon: number;
+    mean_loss_diff: number;
+    dm_stat: number | null;
+    p_value: number | null;
+    holm_adjusted_p_value: number | null;
+    statistically_significant: boolean;
+    outperforms_baseline: boolean;
+    assumptions_note: string;
+  } | null;
+  diagnostics: {
+    n: number;
+    residual_mean: number;
+    residual_std: number;
+    ljung_box_q: number | null;
+    ljung_box_pvalue: number | null;
+    ljung_box_note: string;
+    arch_lm_pvalue: number | null;
+    heteroskedasticity_detected: boolean | null;
+    variance_ratio_q2: number | null;
+    stationarity_note: string;
+    cusum_max_abs: number | null;
+    structural_break_flag: boolean;
+    lag1_error_persistence: number | null;
+  } | null;
+  regimes: Array<{
+    regime: string;
+    n: number;
+    mae: number | null;
+    rmse: number | null;
+    baseline_rmse: number | null;
+    underpowered: boolean;
+    note: string;
+  }>;
+}
+
+export interface ForecastValidationResponse {
+  run_id: string;
+  code_version: string;
+  ticker: string;
+  exchange: string;
+  target: ForecastTargetType;
+  horizon: number;
+  validation_mode: ForecastValidationMode;
+  baseline_model: string;
+  overall_trust_status: ModelTrustStatus;
+  headline_conclusion: string;
+  evaluation_start: string | null;
+  evaluation_end: string | null;
+  origins_evaluated: number;
+  holdout_origins: number;
+  data_quality: {
+    valid: boolean;
+    observations: number;
+    start_date: string | null;
+    end_date: string | null;
+    duplicate_timestamps: number;
+    missing_observations: number;
+    holiday_or_short_gaps: number;
+    stale_days: number;
+    quality_flags: string[];
+    errors: string[];
+    provenance: { data_sha256: string; provider: string; adjustment_method: string } | null;
+  };
+  model_results: ForecastModelRow[];
+  forward_forecast: Array<{
+    step: number;
+    target_date_estimate: string;
+    predicted: number;
+    lower_80: number | null;
+    upper_80: number | null;
+    lower_95: number | null;
+    upper_95: number | null;
+  }>;
+  limitations: string[];
+  generated_at: string;
+  llm_used: boolean;
+}

@@ -1,13 +1,153 @@
-import type { Analysis } from '../types'
-async function request(path: string, init?: RequestInit): Promise<Analysis> {
+import type {
+  Analysis,
+  ClaimVerifyResponse,
+  FactReviewAction,
+  FactReviewQueueItem,
+  FactReviewRecord,
+  FinancialCoverageResponse,
+  FinancialFact,
+  FinancialMetricsResponse,
+  FinancialStatementResponse,
+  FinancialStatementType,
+  ForecastTargetType,
+  ForecastValidationMode,
+  ForecastValidationResponse,
+  IndiaCompany,
+  IndiaCorpusStatus,
+  IndiaDocument,
+  IndiaSearchResponse,
+  RAGResponse,
+  RAGStatus,
+  RetrievalStrategy,
+} from '../types'
+async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {...init, signal: AbortSignal.timeout(180_000)})
   const body = await response.json()
   if (!response.ok) {
     const detail = Array.isArray(body.detail) ? body.detail.map((d: {msg: string}) => d.msg).join('; ') : body.detail
     throw new Error(body.error?.message || detail || `Request failed (${response.status})`)
   }
-  return body as Analysis
+  return body as T
 }
 export const analyze = (symbol: string, period: string, forecast_horizon: number, include_ai: boolean, annual_risk_free: number) =>
-  request('/api/analyze', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({symbol, period, forecast_horizon, include_ai, annual_risk_free})})
-export const loadAnalysis = (id: string) => request(`/api/analysis/${encodeURIComponent(id)}`)
+  requestJson<Analysis>('/api/analyze', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({symbol, period, forecast_horizon, include_ai, annual_risk_free})})
+export const loadAnalysis = (id: string) => requestJson<Analysis>(`/api/analysis/${encodeURIComponent(id)}`)
+export const getRagStatus = () => requestJson<RAGStatus>('/api/rag/status')
+export const askRag = (
+  ticker: string,
+  question: string,
+  top_k = 5,
+  strategy: RetrievalStrategy = 'hybrid',
+  fiscal_year?: number,
+) =>
+  requestJson<RAGResponse>('/api/rag/ask', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ticker, question, top_k, strategy, ...(fiscal_year ? {fiscal_year} : {})}),
+  })
+export const getIndiaCompanies = () =>
+  requestJson<{count: number; companies: IndiaCompany[]}>('/api/research/companies')
+export const getIndiaDocuments = (ticker?: string) =>
+  requestJson<{total: number; documents: IndiaDocument[]}>(
+    `/api/research/documents${ticker ? `?ticker=${encodeURIComponent(ticker)}` : ''}`,
+  )
+export const getIndiaCorpusStatus = () => requestJson<IndiaCorpusStatus>('/api/research/status')
+export const searchIndiaFilings = (payload: {
+  query: string
+  ticker?: string
+  financial_years?: string[]
+  document_types?: string[]
+  reporting_basis?: 'consolidated' | 'standalone' | 'all'
+  strategy?: RetrievalStrategy
+  top_k?: number
+}) =>
+  requestJson<IndiaSearchResponse>('/api/research/search', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload),
+  })
+
+// --- Phase 2: Financial Intelligence & Claim Verification ---
+export const getFinancialCoverage = (ticker: string) =>
+  requestJson<FinancialCoverageResponse>(`/api/financial/coverage/${encodeURIComponent(ticker)}`)
+
+export const getFinancialFacts = (ticker: string, basis = 'all') =>
+  requestJson<{ticker: string; total: number; facts: FinancialFact[]}>(
+    `/api/financial/facts/${encodeURIComponent(ticker)}?basis=${encodeURIComponent(basis)}&limit=200`,
+  )
+
+export const getFinancialStatement = (
+  ticker: string,
+  statementType: FinancialStatementType,
+  basis: 'consolidated' | 'standalone' = 'consolidated',
+  includeQuarters = false,
+) =>
+  requestJson<FinancialStatementResponse>(
+    `/api/financial/statements/${encodeURIComponent(ticker)}?statement_type=${statementType}&basis=${basis}&include_quarters=${includeQuarters}`,
+  )
+
+export const getFinancialMetrics = (
+  ticker: string,
+  financialYear = 'FY2025-26',
+  comparisonYear = 'FY2024-25',
+  basis: 'consolidated' | 'standalone' = 'consolidated',
+) =>
+  requestJson<FinancialMetricsResponse>(
+    `/api/financial/metrics/${encodeURIComponent(ticker)}?financial_year=${encodeURIComponent(financialYear)}&comparison_year=${encodeURIComponent(comparisonYear)}&basis=${basis}`,
+  )
+
+export const verifyFinancialClaim = (payload: {
+  claim: string
+  ticker?: string
+  financial_year?: string
+  comparison_year?: string
+  basis?: 'consolidated' | 'standalone'
+}) =>
+  requestJson<ClaimVerifyResponse>('/api/claims/verify', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload),
+  })
+
+export const getFactReviewQueue = (ticker?: string) =>
+  requestJson<{
+    total: number
+    returned: number
+    human_verified_count: number
+    flagged_count: number
+    items: FactReviewQueueItem[]
+  }>(`/api/financial/review/queue${ticker ? `?ticker=${encodeURIComponent(ticker)}&limit=100` : '?limit=100'}`)
+
+export const submitFactReview = (
+  factId: string,
+  payload: {
+    action: FactReviewAction
+    reviewer_id: string
+    reason: string
+    corrected_raw_value?: string
+    corrected_metric?: string
+    source_page_checked?: number
+  },
+) =>
+  requestJson<FactReviewRecord>(`/api/financial/facts/${encodeURIComponent(factId)}/review`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload),
+  })
+
+// --- Phase 3: Forecast Integrity & Honest Statistical Validation ---
+export const validateForecastIntegrity = (payload: {
+  ticker: string
+  target: ForecastTargetType
+  horizon: 1 | 5 | 20 | 60
+  validation_mode: ForecastValidationMode
+  period: '1y' | '2y' | '5y'
+}) =>
+  requestJson<ForecastValidationResponse>('/api/forecast/validate', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload),
+  })
+
+export const getLatestForecastEvaluation = (ticker: string) =>
+  requestJson<ForecastValidationResponse>(`/api/forecast/evaluation/${encodeURIComponent(ticker)}`)

@@ -1,0 +1,91 @@
+{
+  "stats": {
+    "extracted": 10,
+    "partial_ocr_required": 2,
+    "skipped_cached": 0,
+    "failed_or_pending": 18
+  },
+  "total_elapsed_seconds": 2014.7,
+  "faiss_index_seconds": 1079.51,
+  "python_peak_memory_mb": 258.22,
+  "total_pages_across_downloaded": 1638,
+  "total_extracted_pages": 1636,
+  "total_empty_ocr_pages": 2,
+  "total_failed_pages": 0,
+  "by_company": {
+    "RELIANCE": {
+      "registered": 6,
+      "extracted": 6,
+      "inaccessible": 0,
+      "pending_manual_url": 0,
+      "total_pages": 447,
+      "extracted_pages": 447,
+      "chunks": 1861
+    },
+    "HDFCBANK": {
+      "registered": 6,
+      "extracted": 0,
+      "inaccessible": 2,
+      "pending_manual_url": 4,
+      "total_pages": 0,
+      "extracted_pages": 0,
+      "chunks": 0
+    },
+    "TATAMOTORS": {
+      "registered": 6,
+      "extracted": 6,
+      "inaccessible": 0,
+      "pending_manual_url": 0,
+      "total_pages": 1191,
+      "extracted_pages": 1189,
+      "chunks": 2903
+    },
+    "TCS": {
+      "registered": 6,
+      "extracted": 0,
+      "inaccessible": 2,
+      "pending_manual_url": 4,
+      "total_pages": 0,
+      "extracted_pages": 0,
+      "chunks": 0
+    },
+    "INFY": {
+      "registered": 6,
+      "extracted": 0,
+      "inaccessible": 2,
+      "pending_manual_url": 4,
+      "total_pages": 0,
+      "extracted_pages": 0,
+      "chunks": 0
+    }
+  },
+  "index_manifest": {
+    "corpus_version": "phase1-1.0",
+    "chunking_version": "finchunk-1.0",
+    "embedding_model": "BAAI/bge-small-en-v1.5",
+    "embedding_dimension": 384,
+    "reranker_model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+    "retrieval_config": {
+      "rrf_k": 60,
+      "candidate_k": 20,
+      "mmr_lambda": 0.7,
+      "min_score": 0.06,
+      "hosted_llm_enabled": false
+    },
+    "index_created_at": "2026-12-20T19:20:52.961670+00:00",
+    "source_document_count": 30,
+    "indexed_document_count": 12,
+    "failed_document_count": 6,
+    "indexed_chunk_count": 4764,
+    "dense_index_ready": true,
+    "companies_indexed": [
+      "RELIANCE",
+      "TATAMOTORS"
+    ],
+    "financial_years_indexed": [
+      "FY2024-25",
+      "FY2025-26",
+      "FY2026-27"
+    ]
+  }
+}
