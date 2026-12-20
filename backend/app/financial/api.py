@@ -7,7 +7,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 
-from app.core.config import settings
+from app.core.config import is_vercel_runtime
 from app.financial.claims import verify_claim
 from app.financial.formulas import (
     BANKING_ONLY_FORMULAS,
@@ -49,7 +49,8 @@ router = APIRouter(prefix="/api", tags=["financial-intelligence"])
 
 @lru_cache
 def get_fact_store() -> FinancialFactStore:
-    s = FinancialFactStore(sqlite_path=DEFAULT_SQLITE_PATH, snapshot_path=DEFAULT_SNAPSHOT_PATH)
+    sqlite_path = None if is_vercel_runtime() else DEFAULT_SQLITE_PATH
+    s = FinancialFactStore(sqlite_path=sqlite_path, snapshot_path=DEFAULT_SNAPSHOT_PATH)
     if not s.all_facts():
         s.load_snapshot()
     return s
@@ -431,7 +432,7 @@ def review_auth_mode() -> Literal["disabled", "token_protected", "development_un
     """Single source of truth for human fact-review write authentication mode."""
     if _configured_review_key():
         return "token_protected"
-    if settings.vercel or os.getenv("VERCEL"):
+    if is_vercel_runtime():
         return "disabled"
     return "development_unauthenticated"
 

@@ -6,6 +6,7 @@ from functools import lru_cache
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import HTMLResponse, PlainTextResponse
 
+from app.core.config import is_vercel_runtime
 from app.financial.api import get_fact_store
 from app.financial.store import FinancialFactStore
 from app.forecast_integrity.api import get_forecast_store
@@ -35,7 +36,7 @@ router = APIRouter(prefix="/api/platform", tags=["unified-platform"])
 
 @lru_cache
 def get_report_store() -> ResearchReportStore:
-    return ResearchReportStore(DEFAULT_PLATFORM_DB)
+    return ResearchReportStore(None if is_vercel_runtime() else DEFAULT_PLATFORM_DB)
 
 
 @router.get("/status")

@@ -6,14 +6,13 @@ import html
 import importlib.util
 import io
 import json
-import os
 import re
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from app.core.config import ROOT, settings
+from app.core.config import ROOT, is_vercel_runtime, settings
 from app.financial.api import review_auth_mode
 from app.financial.claims import verify_claim
 from app.financial.formulas import (
@@ -363,7 +362,7 @@ def get_runtime_capabilities() -> dict[str, Any]:
         .get("app/main.py", {})
         .get("includeFiles")
     )
-    is_vercel = bool(settings.vercel or os.getenv("VERCEL"))
+    is_vercel = is_vercel_runtime()
     return {
         "runtime_environment": "vercel_serverless" if is_vercel else "local_python",
         "persistence_enabled": settings.persistence_enabled,
@@ -1439,6 +1438,12 @@ def assemble_research_report(
 
     # Section 7 — Missing Evidence & Limitations
     missing_items = list(overview.missing_data_notices)
+    s7_warnings: list[str] = []
+    report_persisted = not is_vercel_runtime()
+    if not report_persisted:
+        s7_warnings.append(
+            "Report persistence is disabled on Vercel serverless; download Markdown/JSON/CSV to retain this report."
+        )
     s7 = ReportSection(
         number=7,
         key="limitations_and_gaps",
@@ -1448,11 +1453,13 @@ def assemble_research_report(
             "missing_data_notices": missing_items,
             "no_llm_used": True,
             "zero_recurring_cost": True,
+            "report_persisted": report_persisted,
             "governance_note": (
                 "FinQuant-AI separates evidence, accounting facts, statistical forecast validation, "
                 "and market risk rather than collapsing them into an unexplained black-box score."
             ),
         },
+        warnings=s7_warnings,
     )
 
     # Section 8 — Provenance & Reproducibility
@@ -1493,6 +1500,7 @@ def assemble_research_report(
             "report_template_version": ctx.report_template_version,
             "configuration_version": ctx.configuration_version,
             "upstream_snapshot_status": ctx.upstream_snapshot_status,
+            "report_persisted": report_persisted,
         },
         upstream_snapshot_ids=sorted(upstream_status.keys()),
     )

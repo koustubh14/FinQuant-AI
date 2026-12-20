@@ -4,6 +4,7 @@ from functools import lru_cache
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from app.core.config import is_vercel_runtime
 from app.core.exceptions import AnalysisError
 from app.data.market_data import YahooProvider
 from app.forecast_integrity.calendar import CALENDAR_VERSION
@@ -22,7 +23,7 @@ router = APIRouter(prefix="/api/forecast", tags=["forecast-integrity"])
 
 @lru_cache
 def get_forecast_store() -> ForecastAuditStore:
-    return ForecastAuditStore(DEFAULT_FORECAST_DB)
+    return ForecastAuditStore(None if is_vercel_runtime() else DEFAULT_FORECAST_DB)
 
 
 @lru_cache
