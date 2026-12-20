@@ -12,21 +12,29 @@ const EXAMPLE_QUESTIONS = [
 ]
 
 const STATUS_LABELS: Record<RAGResponse['status'], string> = {
-  answered: 'Evidence extracted',
+  answered: 'Grounded answer',
   insufficient_evidence: 'Insufficient evidence',
   no_documents: 'No filing indexed',
   blocked: 'Blocked by safety guard',
 }
 
+const MODE_LABELS: Record<RAGResponse['answer_mode'], string> = {
+  siliconflow_llm: 'SiliconFlow Qwen3-8B',
+  extractive_fallback: 'Evidence-only fallback',
+  extractive: 'Evidence extracted (no LLM)',
+}
+
 const STRATEGY_LABELS: Record<RetrievalStrategy, string> = {
-  hybrid: 'Hybrid (BM25 + TF-IDF)',
+  rrf_reranked: 'RRF + Rerank (top-20 → top-K)',
+  rrf: 'Hybrid RRF',
+  hybrid: 'Hybrid (Weighted)',
   bm25: 'Okapi BM25',
   tfidf: 'TF-IDF Cosine',
 }
 
 export function ResearchAssistant({ defaultTicker = 'AAPL' }: { defaultTicker?: string }) {
   const [ticker, setTicker] = useState(defaultTicker)
-  const [strategy, setStrategy] = useState<RetrievalStrategy>('hybrid')
+  const [strategy, setStrategy] = useState<RetrievalStrategy>('rrf_reranked')
   const [question, setQuestion] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -54,18 +62,13 @@ export function ResearchAssistant({ defaultTicker = 'AAPL' }: { defaultTicker?: 
     }
   }, [])
 
-  async function submitQuestion(q: string, overrideStrategy?: RetrievalStrategy) {
+  async function submitQuestion(q: string) {
     const trimmed = q.trim()
     if (trimmed.length < 3) return
     setLoading(true)
     setError('')
     try {
-      const response = await askRag(
-        ticker.trim().toUpperCase(),
-        trimmed,
-        5,
-        overrideStrategy ?? strategy,
-      )
+      const response = await askRag(ticker.trim().toUpperCase(), trimmed, 5, strategy)
       setResult(response)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to query financial research assistant.')
@@ -82,25 +85,27 @@ export function ResearchAssistant({ defaultTicker = 'AAPL' }: { defaultTicker?: 
   const tickers = status?.available_tickers?.length ? status.available_tickers : ['AAPL']
   const strategies = status?.available_strategies?.length
     ? status.available_strategies
-    : (['hybrid', 'bm25', 'tfidf'] as RetrievalStrategy[])
+    : (['rrf_reranked', 'rrf', 'bm25', 'tfidf'] as RetrievalStrategy[])
 
   return (
     <section className="panel rag-panel" id="research-assistant">
       <div className="panel-head">
         <div>
-          <p className="eyebrow">Retrieval / Official SEC EDGAR Filings · Zero-Cost</p>
+          <p className="eyebrow">RAG / Official SEC EDGAR Filings</p>
           <h2>Ask Financial Research</h2>
         </div>
         <span className="tag">
-          {status?.ready ? `${status.chunk_count} chunks · Extractive (no LLM)` : 'Extractive · No LLM'}
+          {status?.llm_configured
+            ? `${status.chunk_count} chunks · ${status.llm_model}`
+            : `${status?.chunk_count ?? 50} chunks · Evidence fallback ready`}
         </span>
       </div>
 
       <p className="small muted">
-        Deterministic <strong>BM25 / TF-IDF lexical retrieval</strong> over official annual filings.
-        Responses are <strong>evidence-extracted verbatim</strong> with verified citations — no LLM
-        generation, no API keys, and zero impact on Python quantitative calculations or
-        BUY/HOLD/SELL recommendations.
+        Retrieves top-20 filing candidates using <strong>BM25 + TF-IDF Reciprocal Rank Fusion</strong>{' '}
+        with reranking, then generates a citation-grounded response via <strong>SiliconFlow Qwen3-8B</strong>{' '}
+        when available — or falls back cleanly to <strong>verbatim evidence-extracted passages</strong>{' '}
+        when unconfigured or rate-limited. Quantitative Python outputs are never modified.
       </p>
 
       <form className="rag-form" onSubmit={handleSubmit}>
@@ -141,7 +146,7 @@ export function ResearchAssistant({ defaultTicker = 'AAPL' }: { defaultTicker?: 
           />
         </label>
         <button className="primary-button" type="submit" disabled={loading || question.trim().length < 3}>
-          {loading ? 'Searching…' : 'Search'}
+          {loading ? 'Searching…' : 'Ask'}
         </button>
       </form>
 
@@ -170,7 +175,7 @@ export function ResearchAssistant({ defaultTicker = 'AAPL' }: { defaultTicker?: 
 
       {loading ? (
         <div className="loading" role="status">
-          Scoring filing chunks and extracting cited evidence passages…
+          Retrieving and reranking filing passages, then verifying citations…
         </div>
       ) : null}
 
@@ -181,13 +186,25 @@ export function ResearchAssistant({ defaultTicker = 'AAPL' }: { defaultTicker?: 
               {STATUS_LABELS[result.status]}
             </span>
             <span className="small muted">
-              {result.ticker}
-              {` · ${STRATEGY_LABELS[result.retrieval.strategy]}`}
-              {` · ${result.retrieval.chunks_retrieved} passages · ${result.latency.total_ms.toFixed(1)} ms`}
+              {MODE_LABELS[result.answer_mode]}
+              {` · ${result.ticker} · ${STRATEGY_LABELS[result.retrieval.strategy]}`}
+              {` · conf: ${result.confidence} · ${result.retrieval.chunks_retrieved} passages · ${result.latency.total_ms.toFixed(1)} ms`}
+              {result.token_usage ? ` · ${result.token_usage.total_tokens} tok` : ''}
             </span>
           </div>
 
           <p className="narrative rag-answer">{result.answer}</p>
+
+          {result.conflicting_disclosures.length > 0 ? (
+            <div className="notice">
+              <b>Conflicting disclosures noted:</b>
+              <ul>
+                {result.conflicting_disclosures.map((item, idx) => (
+                  <li key={idx}>{item}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
 
           {result.warnings.length > 0 ? (
             <ul className="small muted rag-warnings">
@@ -233,7 +250,11 @@ export function ResearchAssistant({ defaultTicker = 'AAPL' }: { defaultTicker?: 
 
           {result.evidence.length > 0 ? (
             <details>
-              <summary>Inspect retrieved passages ({result.evidence.length} chunks)</summary>
+              <summary>
+                Inspect retrieved passages ({result.evidence.length} selected from{' '}
+                {result.retrieval.candidates_considered} candidates · reranker:{' '}
+                {result.retrieval.reranker_mode})
+              </summary>
               <div className="rag-evidence-list">
                 {result.evidence.map((ev) => (
                   <div key={ev.chunk_id} className="rag-evidence-item">

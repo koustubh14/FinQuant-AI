@@ -60,11 +60,14 @@ export interface RAGEvidence {
   excerpt: string;
 }
 
-export type RetrievalStrategy = 'bm25' | 'tfidf' | 'hybrid';
+export type RetrievalStrategy = 'bm25' | 'tfidf' | 'hybrid' | 'rrf' | 'rrf_reranked';
 
 export interface RAGResponse {
   status: 'answered' | 'insufficient_evidence' | 'no_documents' | 'blocked';
-  answer_mode: 'extractive';
+  answer_mode: 'siliconflow_llm' | 'extractive_fallback' | 'extractive';
+  confidence: 'high' | 'medium' | 'low' | 'none';
+  abstained: boolean;
+  conflicting_disclosures: string[];
   ticker: string;
   answer: string;
   extracted_passages: string[];
@@ -74,26 +77,39 @@ export interface RAGResponse {
   retrieval: {
     strategy: RetrievalStrategy;
     backend: string;
+    dense_backend: string;
+    reranker_mode: string;
+    candidates_considered: number;
     top_k_requested: number;
     chunks_retrieved: number;
     filters_applied: Record<string, string | number>;
     index_version: string | null;
     min_score_threshold: number | null;
     llm_used: boolean;
+    llm_model: string | null;
   };
   latency: {
     retrieval_ms: number;
+    rerank_ms: number;
+    generation_ms: number;
     extraction_ms: number;
     total_ms: number;
   };
+  token_usage?: {
+    prompt_tokens: number;
+    completion_tokens: number;
+    total_tokens: number;
+  } | null;
   warnings: string[];
 }
 
 export interface RAGStatus {
   ready: boolean;
-  mode: 'extractive';
-  llm_used: boolean;
-  requires_api_key: boolean;
+  mode: 'siliconflow_llm' | 'extractive';
+  llm_provider: string;
+  llm_configured: boolean;
+  llm_model: string;
+  requires_api_key_for_llm: boolean;
   default_strategy: RetrievalStrategy;
   available_strategies: RetrievalStrategy[];
   available_tickers: string[];

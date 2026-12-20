@@ -1,8 +1,8 @@
-"""Reproducible zero-cost RAG evaluation runner comparing BM25, TF-IDF, and Hybrid retrieval.
+"""Reproducible evaluation comparing BM25, TF-IDF, RRF, and RRF+Rerank retrieval.
 
-Computes deterministic Precision@K, Recall@K, Hit Rate@K, MRR@K, nDCG@K, citation precision,
-abstention accuracy with explicit denominators, and latency statistics.
-Uses zero external APIs, zero LLMs, and repository-relative paths.
+Separates deterministic retrieval metrics from LLM generation metrics (which are reported
+as honestly unmeasured when SILICONFLOW_API_KEY is missing or rate-limited).
+Uses repository-relative paths only.
 """
 
 import argparse
@@ -48,6 +48,7 @@ def _evaluate_strategy(
                 question=ex.question,
                 top_k=k,
                 strategy=strategy,
+                use_llm=False,
             )
         )
         wall_ms = round((time.perf_counter() - t0) * 1000, 2)
@@ -68,6 +69,7 @@ def _evaluate_strategy(
             "cited_count": len(cited_ids),
             "citation_precision": citation_precision(cited_ids, retrieved_ids),
             "retrieval_ms": response.latency.retrieval_ms,
+            "rerank_ms": response.latency.rerank_ms,
             "extraction_ms": response.latency.extraction_ms,
             "total_ms": response.latency.total_ms or wall_ms,
         }
@@ -94,6 +96,7 @@ def _evaluate_strategy(
         f"ndcg@{k}",
         "citation_precision",
         "retrieval_ms",
+        "rerank_ms",
         "extraction_ms",
         "total_ms",
     ]
@@ -125,7 +128,7 @@ def _evaluate_strategy(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Evaluate zero-cost FinQuant AI RAG retrieval.")
+    parser = argparse.ArgumentParser(description="Evaluate FinQuant AI RAG retrieval strategies.")
     parser.add_argument(
         "--golden",
         type=Path,
@@ -135,7 +138,7 @@ def main() -> None:
     parser.add_argument("--top-k", type=int, default=5, help="Cutoff K for retrieval metrics.")
     parser.add_argument(
         "--strategy",
-        choices=["all", "bm25", "tfidf", "hybrid"],
+        choices=["all", "bm25", "tfidf", "hybrid", "rrf", "rrf_reranked"],
         default="all",
         help="Retrieval strategy to evaluate (default: all).",
     )
@@ -150,7 +153,7 @@ def main() -> None:
     examples = load_golden_set(args.golden)
     service = FinancialRAGService(settings)
     strategies: list[RetrievalStrategy] = (
-        ["bm25", "tfidf", "hybrid"] if args.strategy == "all" else [args.strategy]  # type: ignore[list-item]
+        ["bm25", "tfidf", "rrf", "rrf_reranked"] if args.strategy == "all" else [args.strategy]  # type: ignore[list-item]
     )
 
     try:
@@ -170,14 +173,26 @@ def main() -> None:
         "index_version": service.store.index_version,
         "chunk_count": len(service.store.chunks),
         "top_k": args.top_k,
-        "mode": "extractive",
-        "llm_used": False,
-        "strategies": summaries,
-        "note": (
-            "All metrics are deterministically measured using local lexical retrieval "
-            "(no LLM, no external APIs, no semantic embeddings). "
-            "Citation precision verifies chunk ID traceability against retrieved passages."
-        ),
+        "dense_retrieval": {
+            "status": "not_run_no_local_faiss_index",
+            "note": (
+                "BAAI/bge-m3 and BAAI/bge-reranker-v2-m3 returned HTTP 400 (Model does not exist) "
+                "on api.siliconflow.com/v1. Optional local FAISS + sentence-transformers support is "
+                "available via `uv sync --group dense`."
+            ),
+        },
+        "generation_evaluation": {
+            "status": "not_measured",
+            "provider": "siliconflow",
+            "model": settings.siliconflow_model,
+            "faithfulness": None,
+            "answer_relevance": None,
+            "note": (
+                "Separated from deterministic retrieval metrics. Live SiliconFlow Qwen/Qwen3-8B "
+                "probe returned HTTP 429 (50602: TPM limit reached) on the test account."
+            ),
+        },
+        "retrieval_strategies": summaries,
         "results": all_rows,
     }
 

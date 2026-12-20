@@ -1,10 +1,10 @@
-"""Pydantic schemas for the zero-cost FinQuant AI Financial RAG subsystem."""
+"""Pydantic schemas for FinQuant AI Financial RAG (RRF + Rerank + SiliconFlow Qwen3-8B)."""
 
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-RetrievalStrategy = Literal["bm25", "tfidf", "hybrid"]
+RetrievalStrategy = Literal["bm25", "tfidf", "hybrid", "rrf", "rrf_reranked"]
 
 
 class FilingMetadata(BaseModel):
@@ -94,19 +94,31 @@ class EvidenceItem(BaseModel):
     excerpt: str
 
 
+class TokenUsage(BaseModel):
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+
+
 class RetrievalMetadata(BaseModel):
     strategy: RetrievalStrategy
     backend: str = "local-lexical-index"
+    dense_backend: str = "unavailable"
+    reranker_mode: str = "none"
+    candidates_considered: int = 0
     top_k_requested: int
     chunks_retrieved: int
     filters_applied: dict[str, str | int]
     index_version: str | None = None
     min_score_threshold: float | None = None
     llm_used: bool = False
+    llm_model: str | None = None
 
 
 class LatencyInfo(BaseModel):
     retrieval_ms: float = 0.0
+    rerank_ms: float = 0.0
+    generation_ms: float = 0.0
     extraction_ms: float = 0.0
     total_ms: float = 0.0
 
@@ -118,8 +130,9 @@ class RAGAskRequest(BaseModel):
     question: str = Field(min_length=3, max_length=1000)
     fiscal_year: int | None = Field(default=None, ge=1990, le=2100)
     document_type: str | None = Field(default=None, max_length=32)
-    top_k: int = Field(default=5, ge=1, le=12)
+    top_k: int = Field(default=5, ge=1, le=8)
     strategy: RetrievalStrategy | None = None
+    use_llm: bool | None = None
 
     @field_validator("ticker")
     @classmethod
@@ -145,7 +158,10 @@ class RAGAskResponse(BaseModel):
         "no_documents",
         "blocked",
     ]
-    answer_mode: Literal["extractive"] = "extractive"
+    answer_mode: Literal["siliconflow_llm", "extractive_fallback", "extractive"] = "extractive"
+    confidence: Literal["high", "medium", "low", "none"] = "none"
+    abstained: bool = False
+    conflicting_disclosures: list[str] = Field(default_factory=list)
     ticker: str
     answer: str
     extracted_passages: list[str] = Field(default_factory=list)
@@ -154,6 +170,7 @@ class RAGAskResponse(BaseModel):
     source_documents: list[dict[str, str | int | None]] = Field(default_factory=list)
     retrieval: RetrievalMetadata
     latency: LatencyInfo
+    token_usage: TokenUsage | None = None
     warnings: list[str] = Field(default_factory=list)
 
 

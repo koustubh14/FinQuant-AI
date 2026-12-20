@@ -270,14 +270,16 @@ or production monitoring is included. SQLite is for local research, with no
 retention policy yet. See [technical report](docs/TECHNICAL_REPORT.md) and
 [honest scorecard](docs/PROJECT_SCORECARD.md).
 
-## Financial RAG Assistant (Zero-Cost Lexical + Extractive)
+## Financial RAG Assistant (RRF + Rerank + SiliconFlow Qwen3-8B)
 
-A separate, **zero-cost, no-LLM** retrieval subsystem (`backend/app/rag/`) answers
-research questions over official SEC EDGAR filings using deterministic
-**Okapi BM25**, **TF-IDF (`scikit-learn` cosine similarity)**, and **Hybrid**
-lexical retrieval. It requires **no API keys, no external inference services, no
-embeddings, and no local LLM (no Ollama)**. Quantitative Python calculations and
-`BUY/HOLD/SELL` recommendations are never modified.
+A separate RAG subsystem (`backend/app/rag/`) answers research questions over
+official SEC EDGAR filings using **BM25 + TF-IDF Reciprocal Rank Fusion (RRF)**,
+top-20 candidate **reranking**, optional local **FAISS + `sentence-transformers`**,
+and hosted **`Qwen/Qwen3-8B`** via **SiliconFlow's OpenAI-compatible Chat
+Completions API** — with deterministic **evidence-only fallback** whenever the
+key is missing, rate-limited (`429`), or unavailable. **No Gemini, no Ollama,
+and no paid fallback providers are used in this subsystem.** Quantitative Python
+calculations and `BUY/HOLD/SELL` recommendations are never modified.
 
 ```mermaid
 flowchart LR
@@ -285,54 +287,61 @@ flowchart LR
   LOAD --> CHUNK[Section-Aware Chunker]
   CHUNK --> BUNDLE[Read-Only Bundled JSON Index<br/>50 chunks, 129 KB]
   Q[User Question + Ticker + Strategy] --> GUARD[Deterministic Safety &<br/>Temporal Guards]
-  GUARD --> RET[Metadata-Filtered Retrieval<br/>BM25 / TF-IDF / Hybrid]
+  GUARD --> RET[Metadata-Filtered Top-20 Retrieval<br/>BM25 + TF-IDF + optional FAISS]
   BUNDLE --> RET
-  RET --> EXT[Verbatim Extractive Answerer<br/>No LLM]
-  EXT --> VER[Citation ID Verification]
+  RET --> RRF[Reciprocal Rank Fusion<br/>k=60]
+  RRF --> RR[Candidate Reranker<br/>Top 5-8 passages]
+  RR --> LLM[SiliconFlow Qwen3-8B<br/>Strict JSON + Citations]
+  RR --> FB[Verbatim Evidence Fallback<br/>on missing key / 429 / 5xx]
+  LLM --> VER[Citation ID Verification]
+  FB --> VER
   VER --> API[POST /api/rag/ask]
   API --> UI[Ask Financial Research Panel]
 ```
 
-### Source Filing Bundled
+### Live SiliconFlow Model Verification (Account Probe)
 
-- **Company:** Apple Inc. (`AAPL`, CIK `0000320193`)
-- **Form:** 10-K, Fiscal Year 2026 (period ended `2026-09-26`), filed `2026-11-03`
-- **Accession Number:** `0000320193-26-000026`
-- **SHA-256:** `49964cb56e934a717368590920d40cf5d1c04c0c9ad79da485edf59e48261b51`
-- **URL:** https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm
-- **Chunks bundled:** 50 balanced chunks across Item 1 (Business, 11), Item 1A (Risk Factors, 19), Item 1B (2), Item 7 (MD&A + tables, 15), and Item 7A (Market Risk, 3) in `backend/app/rag/data/rag_index.json` (explicitly included via `vercel.json` `includeFiles`).
+Directly probed against `https://api.siliconflow.com/v1`:
 
-### RAG API Endpoints
+| Model | Endpoint Status | Zero-Cost Access Verified? |
+| --- | --- | --- |
+| `Qwen/Qwen3-8B` | Listed in `/v1/models`; `POST /chat/completions` returned `HTTP 429 (50602: TPM limit reached)` | **No** (public pricing lists `$0.06 / 1M` tokens; rate-limited on test account) |
+| `BAAI/bge-m3` | `POST /embeddings` returned `HTTP 400 (20012: Model does not exist)` | **No** (not available on `api.siliconflow.com/v1`) |
+| `BAAI/bge-reranker-v2-m3` | `POST /rerank` returned `HTTP 400 (20012: Model does not exist)` | **No** (not available on `api.siliconflow.com/v1`) |
 
-- `GET /api/rag/status` — reports readiness (`ready`, `mode: "extractive"`, `llm_used: false`, `requires_api_key: false`), default and available strategies (`bm25`, `tfidf`, `hybrid`), indexed tickers, and chunk count.
-- `POST /api/rag/ask` — accepts `{ ticker, question, fiscal_year?, document_type?, top_k, strategy? }`, enforces strict ticker/fiscal-year/document-type filtering, blocks prompt-injection attempts and future-price/live-data queries deterministically, extracts verbatim passages, verifies every citation ID against retrieved chunks, and returns `{ status, answer_mode, ticker, answer, extracted_passages, citations, evidence, source_documents, retrieval, latency, warnings }`.
+Optional local dense embeddings (`faiss-cpu` + `sentence-transformers`) and local
+cross-encoder reranking are isolated under `uv sync --group dense` so Vercel's
+serverless bundle stays small.
 
-### Ingestion & Evaluation Commands
+### Server-Side Environment Variables (Never Exposed to Frontend)
 
-```powershell
-# Re-ingest official SEC filing into compact JSON chunk index (no API key needed)
-uv run python backend/scripts/ingest_filing.py --input data/filings/aapl-20260926.htm --ticker AAPL --company "Apple Inc." --cik 0000320193 --fiscal-year 2026 --filing-date 2026-11-03 --period-end 2026-09-26 --accession-number 0000320193-26-000026 --source-url "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm" --document-title "Apple Inc. Form 10-K (FY2026)" --max-chunks 50
+- `SILICONFLOW_API_KEY` — SiliconFlow Bearer token (never logged or returned).
+- `SILICONFLOW_BASE_URL` — defaults to `https://api.siliconflow.com/v1`.
+- `SILICONFLOW_MODEL` — defaults to `Qwen/Qwen3-8B`.
+- `FINQUANT_RAG_ENABLE_LLM` — defaults to `true`.
+- `FINQUANT_RAG_STRATEGY` — defaults to `rrf_reranked` (`bm25`, `tfidf`, `hybrid`, `rrf`, `rrf_reranked`).
 
-# Evaluate BM25, TF-IDF, and Hybrid on the 24-item golden set (zero API calls)
-uv run python backend/scripts/evaluate_rag.py --strategy all
-```
+### Measured Retrieval Evaluation (24-Item Golden Set, K=5)
 
-### Measured Evaluation Results (24-Item Golden Set, K=5)
+Deterministic retrieval metrics evaluated on `backend/evaluations/rag_golden_set.jsonl`
+(18 answerable AAPL items + 6 unanswerable/cross-company/prompt-injection items).
+Generation metrics (`faithfulness`, `answer_relevance`) are tracked separately
+and reported honestly as **`not_measured`** because the live `Qwen/Qwen3-8B` probe
+returned `HTTP 429 (TPM limit reached)`.
 
-Evaluated deterministically against `backend/evaluations/rag_golden_set.jsonl` (18 answerable AAPL items + 6 unanswerable/cross-company/prompt-injection items). Reports saved in `backend/evaluations/reports/rag_eval_report.json` and `.csv`.
-
-| Strategy | Retrieval Eval | Citation Eval | Precision@5 | Recall@5 | Hit Rate@5 | MRR@5 | nDCG@5 | Citation Prec. | Abstention Acc. | Overall Answerability | Avg Total ms |
-| --- | :---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **BM25** | `18/18` | `18/18` | `0.2333` | `0.7037` | `0.8333` | `0.6806` | `0.6148` | `1.0000` | `1.0000` (`6/6`) | `1.0000` (`24/24`) | `22.24` |
-| **TF-IDF** | `18/18` | `16/18` | `0.2000` | `0.6018` | `0.7778` | `0.6500` | `0.5566` | `1.0000` | `1.0000` (`6/6`) | `0.9167` (`22/24`) | `12.70` |
-| **Hybrid** | `18/18` | `18/18` | `0.2333` | `0.7037` | `0.8333` | `0.6667` | `0.6145` | `1.0000` | `1.0000` (`6/6`) | `1.0000` (`24/24`) | `30.74` |
+| Strategy | Retrieval Eval | Citation Eval | Precision@5 | Recall@5 | Hit Rate@5 | MRR@5 | nDCG@5 | Citation Prec. | Abstention Acc. | Avg Total ms |
+| --- | :---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **BM25** | `18/18` | `18/18` | `0.2333` | `0.7037` | `0.8333` | `0.6806` | `0.6148` | `1.0000` | `1.0000` (`6/6`) | `19.99` |
+| **TF-IDF** | `18/18` | `16/18` | `0.2000` | `0.6018` | `0.7778` | `0.6500` | `0.5566` | `1.0000` | `1.0000` (`6/6`) | `20.33` |
+| **RRF** | `18/18` | `18/18` | `0.2333` | `0.7037` | `0.8333` | `0.6574` | `0.6004` | `1.0000` | `1.0000` (`6/6`) | `19.33` |
+| **RRF + Rerank** | `18/18` | `18/18` | `0.2333` | `0.6944` | **`0.8889`** | `0.6481` | `0.5946` | `1.0000` | `1.0000` (`6/6`) | `19.90` |
 
 ### Limitations & Honesty Notes
 
-- **Not semantic search / not an LLM:** Retrieval is purely lexical (BM25 / TF-IDF cosine / Hybrid fusion). Paraphrased queries with no shared terms may miss relevant passages.
-- **Extractive answers only:** Sentences are quoted verbatim from retrieved historical filing chunks; no LLM synthesis, summarization, or interpretation is performed.
-- **Citation ID verification:** Guarantees traceability to retrieved chunk IDs, not semantic entailment of an external claim.
-- **Single bundled filing:** Only Apple (`AAPL`) FY2026 Form 10-K (50 chunks) is bundled; cross-company queries (`MSFT`, `NVDA`) intentionally return `no_documents`.
+- **Dense FAISS retrieval:** Reported as `not_run_no_local_faiss_index` in default slim installs.
+- **Generation evaluation:** Separated from retrieval metrics and reported as `not_measured` until un-throttled SiliconFlow quota is available.
+- **Citation ID verification:** Guarantees traceability to retrieved chunk IDs, not independent semantic entailment of LLM claims.
+- **Single bundled filing:** Only Apple (`AAPL`) FY2026 Form 10-K (50 chunks) is bundled; `MSFT`/`NVDA` queries intentionally return `no_documents`.
 
 ## Disclaimer
 

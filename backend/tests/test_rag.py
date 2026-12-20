@@ -1,7 +1,9 @@
 """Unit and integration tests for the zero-cost FinQuant AI Financial RAG subsystem."""
 
+import json
 from pathlib import Path
 
+import httpx
 import pytest
 from app.core.config import Settings
 from app.main import app, rag_service
@@ -20,8 +22,9 @@ from app.rag.generator import (
     is_prompt_injection,
     verify_citations,
 )
+from app.rag.llm import SiliconFlowClient, SiliconFlowError, redact_secrets
 from app.rag.loader import compute_document_hash, load_html_filing
-from app.rag.retriever import LexicalRetriever
+from app.rag.retriever import LexicalRetriever, reciprocal_rank_fusion
 from app.rag.schemas import (
     DocumentChunk,
     DocumentSection,
@@ -135,7 +138,7 @@ def test_chunking_stable_ids_and_idempotency():
     )
 
 
-@pytest.mark.parametrize("strategy", ["bm25", "tfidf", "hybrid"])
+@pytest.mark.parametrize("strategy", ["bm25", "tfidf", "hybrid", "rrf", "rrf_reranked"])
 def test_lexical_retriever_strategies_and_metadata_isolation(tmp_path, strategy):
     chunks = [
         _sample_chunk(
@@ -169,18 +172,19 @@ def test_lexical_retriever_strategies_and_metadata_isolation(tmp_path, strategy)
     store = FilingChunkStore(index_path)
     retriever = LexicalRetriever(store, default_strategy=strategy, min_score=0.05)
 
-    hits, meta, elapsed = retriever.retrieve(
+    hits, meta, elapsed, rerank_ms = retriever.retrieve(
         "manufacturing supply chain outside the United States",
         ticker="AAPL",
         top_k=5,
     )
     assert elapsed >= 0
+    assert rerank_ms >= 0
     assert meta.llm_used is False
     assert meta.strategy == strategy
     assert hits and hits[0].chunk.chunk_id == "AAPL-2026-SUPPLY"
     assert all(h.chunk.ticker == "AAPL" for h in hits)
 
-    fy_hits, _, _ = retriever.retrieve(
+    fy_hits, _, _, _ = retriever.retrieve(
         "supply chain",
         ticker="AAPL",
         fiscal_year=2026,
@@ -189,7 +193,7 @@ def test_lexical_retriever_strategies_and_metadata_isolation(tmp_path, strategy)
     )
     assert [h.chunk.chunk_id for h in fy_hits] == ["AAPL-2026-SUPPLY"]
 
-    none_hits, _, _ = retriever.retrieve("supply chain", ticker="NVDA", top_k=5)
+    none_hits, _, _, _ = retriever.retrieve("supply chain", ticker="NVDA", top_k=5)
     assert none_hits == []
 
 
@@ -207,8 +211,164 @@ def test_retriever_abstains_on_unrelated_query(tmp_path):
     )
     store = FilingChunkStore(index_path)
     retriever = LexicalRetriever(store, min_score=0.08)
-    hits, _, _ = retriever.retrieve("banana smoothie recipe ingredients", ticker="AAPL", top_k=3)
+    hits, _, _, _ = retriever.retrieve("banana smoothie recipe ingredients", ticker="AAPL", top_k=3)
     assert hits == []
+
+
+def test_rrf_fusion_ranking():
+    fused = reciprocal_rank_fusion([[0, 1, 2], [2, 0, 3]], rrf_k=60)
+    assert fused[0] > fused[1]
+    assert fused[2] > fused[3]
+
+
+def test_siliconflow_valid_json_and_token_usage(monkeypatch):
+    retrieved = [RetrievedChunk(chunk=_sample_chunk("AAPL-2026-REAL"), score=0.91, rank=1)]
+    fake_key = "pk-unit-test-secret-key-12345"
+
+    def mock_post(url, **kwargs):
+        assert url.endswith("/chat/completions")
+        assert kwargs["headers"]["Authorization"] == f"Bearer {fake_key}"
+        assert fake_key not in url
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "answer": "Apple manufactures outside the US [AAPL-2026-REAL].",
+                                    "cited_chunk_ids": ["AAPL-2026-REAL"],
+                                    "confidence": "high",
+                                    "abstain": False,
+                                    "conflicting_disclosures": [],
+                                }
+                            )
+                        }
+                    }
+                ],
+                "usage": {"prompt_tokens": 200, "completion_tokens": 35, "total_tokens": 235},
+            },
+        )
+
+    monkeypatch.setattr(httpx, "post", mock_post)
+    client = SiliconFlowClient(
+        Settings(SILICONFLOW_API_KEY=fake_key, SILICONFLOW_MAX_RETRIES=0),
+        backoff_seconds=0,
+    )
+    res = client.generate("Where does Apple manufacture?", retrieved)
+    assert res.confidence == "high"
+    assert res.cited_chunk_ids == ["AAPL-2026-REAL"]
+    assert res.token_usage.total_tokens == 235
+    assert res.malformed is False
+
+
+def test_siliconflow_malformed_json_and_secret_redaction(monkeypatch):
+    retrieved = [RetrievedChunk(chunk=_sample_chunk("AAPL-2026-REAL"), score=0.9, rank=1)]
+    fake_key = "pk-unit-test-secret-key-99999"
+    assert fake_key not in redact_secrets(f"leak {fake_key} Bearer {fake_key}", fake_key)
+
+    def mock_malformed(url, **kwargs):
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={
+                "choices": [
+                    {"message": {"content": "Not JSON text referencing [AAPL-2026-REAL]."}}
+                ],
+                "usage": {"prompt_tokens": 100, "completion_tokens": 12, "total_tokens": 112},
+            },
+        )
+
+    monkeypatch.setattr(httpx, "post", mock_malformed)
+    client = SiliconFlowClient(Settings(SILICONFLOW_API_KEY=fake_key), backoff_seconds=0)
+    res = client.generate("test", retrieved)
+    assert res.malformed is True
+    assert res.confidence == "low"
+
+
+@pytest.mark.parametrize("status_code", [401, 403])
+def test_siliconflow_never_retries_auth_failures(monkeypatch, status_code):
+    calls = {"count": 0}
+    retrieved = [RetrievedChunk(chunk=_sample_chunk("AAPL-2026-REAL"), score=0.9, rank=1)]
+
+    def mock_auth_fail(url, **kwargs):
+        calls["count"] += 1
+        return httpx.Response(status_code, request=httpx.Request("POST", url), json={})
+
+    monkeypatch.setattr(httpx, "post", mock_auth_fail)
+    client = SiliconFlowClient(
+        Settings(SILICONFLOW_API_KEY="pk-auth-fail-test", SILICONFLOW_MAX_RETRIES=3),
+        backoff_seconds=0,
+    )
+    with pytest.raises(SiliconFlowError) as exc:
+        client.generate("test", retrieved)
+    assert exc.value.code == "auth_error"
+    assert calls["count"] == 1
+
+
+def test_siliconflow_retries_429_and_timeout(monkeypatch):
+    calls = {"count": 0}
+    retrieved = [RetrievedChunk(chunk=_sample_chunk("AAPL-2026-REAL"), score=0.9, rank=1)]
+
+    def mock_429(url, **kwargs):
+        calls["count"] += 1
+        return httpx.Response(429, request=httpx.Request("POST", url), json={})
+
+    monkeypatch.setattr(httpx, "post", mock_429)
+    client = SiliconFlowClient(
+        Settings(SILICONFLOW_API_KEY="pk-rate-test", SILICONFLOW_MAX_RETRIES=2),
+        backoff_seconds=0,
+    )
+    with pytest.raises(SiliconFlowError) as exc:
+        client.generate("test", retrieved)
+    assert exc.value.code == "rate_limited"
+    assert calls["count"] == 3
+
+    calls["count"] = 0
+
+    def mock_timeout(url, **kwargs):
+        calls["count"] += 1
+        raise httpx.TimeoutException("timed out")
+
+    monkeypatch.setattr(httpx, "post", mock_timeout)
+    with pytest.raises(SiliconFlowError) as exc_t:
+        client.generate("test", retrieved)
+    assert exc_t.value.code == "timeout"
+    assert calls["count"] == 3
+
+
+def test_service_falls_back_to_extractive_on_siliconflow_429(tmp_path, monkeypatch):
+    index_path = tmp_path / "rag_index.json"
+    export_chunk_index(
+        index_path,
+        _sample_filing("AAPL", 2026),
+        [
+            _sample_chunk(
+                "AAPL-2026-SUPPLY",
+                ticker="AAPL",
+                text="Supply chain manufacturing depends on partners outside the United States.",
+            )
+        ],
+    )
+
+    def mock_429(url, **kwargs):
+        return httpx.Response(429, request=httpx.Request("POST", url), json={})
+
+    monkeypatch.setattr(httpx, "post", mock_429)
+    cfg = Settings(
+        FINQUANT_RAG_INDEX_PATH=index_path,
+        SILICONFLOW_API_KEY="pk-fallback-test-secret",
+        SILICONFLOW_MAX_RETRIES=0,
+    )
+    service = FinancialRAGService(cfg, chunk_store=FilingChunkStore(index_path))
+    resp = service.ask(RAGAskRequest(ticker="AAPL", question="What are supply chain dependencies?"))
+    assert resp.status == "answered"
+    assert resp.answer_mode == "extractive_fallback"
+    assert resp.citations[0].chunk_id == "AAPL-2026-SUPPLY"
+    assert "pk-fallback-test-secret" not in resp.model_dump_json()
+    assert any("rate_limited" in w for w in resp.warnings)
 
 
 def test_citation_verification_drops_hallucinated_ids():
@@ -278,8 +438,7 @@ def test_rag_api_endpoints_zero_cost(tmp_path):
             assert status_resp.status_code == 200
             status_json = status_resp.json()
             assert status_json["ready"] is True
-            assert status_json["llm_used"] is False
-            assert status_json["requires_api_key"] is False
+            assert status_json["llm_provider"] == "siliconflow"
             assert status_json["available_tickers"] == ["AAPL"]
 
             ask_resp = client.post(
@@ -287,8 +446,9 @@ def test_rag_api_endpoints_zero_cost(tmp_path):
                 json={
                     "ticker": "AAPL",
                     "question": "What are supply chain dependencies?",
-                    "strategy": "hybrid",
+                    "strategy": "rrf_reranked",
                     "top_k": 3,
+                    "use_llm": False,
                 },
             )
             assert ask_resp.status_code == 200
