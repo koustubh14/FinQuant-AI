@@ -5,7 +5,7 @@ import type {
   CompanyOverviewResponse,
   DashboardSummaryResponse,
   FactReviewAction,
-  FactReviewQueueItem,
+  FactReviewQueueResponse,
   FactReviewRecord,
   FinancialCoverageResponse,
   FinancialFact,
@@ -120,13 +120,9 @@ export const verifyFinancialClaim = (payload: {
   })
 
 export const getFactReviewQueue = (ticker?: string) =>
-  requestJson<{
-    total: number
-    returned: number
-    human_verified_count: number
-    flagged_count: number
-    items: FactReviewQueueItem[]
-  }>(`/api/financial/review/queue${ticker ? `?ticker=${encodeURIComponent(ticker)}&limit=100` : '?limit=100'}`)
+  requestJson<FactReviewQueueResponse>(
+    `/api/financial/review/queue${ticker ? `?ticker=${encodeURIComponent(ticker)}&limit=100` : '?limit=100'}`,
+  )
 
 export const submitFactReview = (
   factId: string,

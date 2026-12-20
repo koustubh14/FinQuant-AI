@@ -192,11 +192,19 @@ export function UnifiedResearchWorkspace() {
           <strong>Runtime:</strong> <code>{runtimeCaps.runtime_environment}</code> ·{' '}
           <strong>Persistence:</strong> <code>{String(runtimeCaps.persistence_enabled)}</code> ·{' '}
           <strong>Review Auth:</strong> <code>{runtimeCaps.review_auth_mode}</code>
-          {runtimeCaps.review_auth_mode === 'development_unauthenticated' ? (
-            <span style={{ color: '#9a6700' }}>
-              {' '}— Human-review endpoints are restricted development functionality (no multi-user auth).
+          {runtimeCaps.review_auth_mode === 'disabled' ? (
+            <span style={{ color: '#24292f' }}>
+              {' '}— Human review submissions are disabled on this deployment. Review data is available in read-only mode.
             </span>
-          ) : null}
+          ) : runtimeCaps.review_auth_mode === 'token_protected' ? (
+            <span style={{ color: '#24292f' }}>
+              {' '}— Human review submissions require an authorized API client. The browser interface is read-only.
+            </span>
+          ) : (
+            <span style={{ color: '#9a6700' }}>
+              {' '}— Human-review endpoints are restricted development functionality (local development only).
+            </span>
+          )}
         </div>
       ) : null}
 

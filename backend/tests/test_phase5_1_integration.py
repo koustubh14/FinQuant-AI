@@ -455,24 +455,102 @@ def test_22_unsupported_claim_returns_invalid_or_insufficient(tmp_path: Path):
     assert res.verdict == "INVALID_CLAIM"
 
 
-# --- 23. Human-Review Authorization & Audit Mode ---
-def test_23_human_review_auth_guard_and_dev_notice(monkeypatch):
-    c = _client()
-    monkeypatch.delenv("FINQUANT_REVIEW_API_KEY", raising=False)
-    q_dev = c.get("/api/financial/review/queue?ticker=RELIANCE&limit=1").json()
-    assert q_dev["auth_mode"] == "development_unauthenticated"
-    assert "development functionality" in q_dev["auth_notice"]
+# --- 23. Human-Review Authorization Modes (local dev / disabled / token_protected) ---
+def test_23_human_review_auth_guard_and_dev_notice(monkeypatch, tmp_path: Path):
+    from app.core.config import settings
 
-    monkeypatch.setenv("FINQUANT_REVIEW_API_KEY", "test-secret-review-token")
-    q_tok = c.get("/api/financial/review/queue?ticker=RELIANCE&limit=1").json()
-    assert q_tok["auth_mode"] == "token_protected"
+    iso_store = _fresh_fact_store(tmp_path)
+    sample_fact = iso_store.query(ticker="RELIANCE", include_quarters=True)[0]
+    orig_raw = sample_fact.raw_value
+    app.dependency_overrides[get_fact_store] = lambda: iso_store
+    try:
+        c = _client()
+        review_body = {
+            "action": "confirm",
+            "reviewer_id": "qa-tester",
+            "reason": "Regression auth mode check",
+        }
 
-    # Missing/wrong key must return 401
-    r_deny = c.post(
-        "/api/financial/facts/FAKE-ID/review",
-        json={"action": "confirm", "reviewer_id": "tester", "reason": "check"},
-    )
-    assert r_deny.status_code == 401
+        # Mode 1: Local development without key -> development_unauthenticated, write_enabled=True
+        monkeypatch.delenv("VERCEL", raising=False)
+        monkeypatch.delenv("FINQUANT_REVIEW_API_KEY", raising=False)
+        monkeypatch.setattr(settings, "vercel", False)
+
+        q_dev = c.get("/api/financial/review/queue?ticker=RELIANCE&limit=1").json()
+        assert q_dev["auth_mode"] == "development_unauthenticated"
+        assert q_dev["write_enabled"] is True
+        assert "development" in q_dev["auth_notice"].lower()
+        assert c.get("/api/platform/runtime-capabilities").json()["review_auth_mode"] == (
+            "development_unauthenticated"
+        )
+        assert c.get("/api/platform/status").json()["review_auth_mode"] == (
+            "development_unauthenticated"
+        )
+        r_dev = c.post(f"/api/financial/facts/{sample_fact.fact_id}/review", json=review_body)
+        assert r_dev.status_code == 200
+        assert r_dev.headers.get("X-FinQuant-Review-Mode") == "development-unauthenticated"
+        assert iso_store.get_fact(sample_fact.fact_id).raw_value == orig_raw
+
+        # Mode 2: Vercel without key (including whitespace-only key) -> disabled, write_enabled=False, 503
+        monkeypatch.setenv("VERCEL", "1")
+        monkeypatch.setenv("FINQUANT_REVIEW_API_KEY", "   ")
+        q_dis = c.get("/api/financial/review/queue?ticker=RELIANCE&limit=1")
+        assert q_dis.status_code == 200
+        q_dis_body = q_dis.json()
+        assert q_dis_body["auth_mode"] == "disabled"
+        assert q_dis_body["write_enabled"] is False
+        assert "disabled" in q_dis_body["auth_notice"].lower()
+        assert "read-only" in q_dis_body["auth_notice"].lower()
+        assert c.get("/api/platform/runtime-capabilities").json()["review_auth_mode"] == "disabled"
+        assert c.get("/api/platform/status").json()["review_auth_mode"] == "disabled"
+
+        reviews_before = len(iso_store.list_reviews(sample_fact.fact_id))
+        r_dis = c.post(f"/api/financial/facts/{sample_fact.fact_id}/review", json=review_body)
+        assert r_dis.status_code == 503
+        assert r_dis.headers.get("X-FinQuant-Review-Mode") == "disabled"
+        assert len(iso_store.list_reviews(sample_fact.fact_id)) == reviews_before
+
+        # Mode 3: Any env with FINQUANT_REVIEW_API_KEY -> token_protected, write_enabled=False (browser read-only)
+        for is_vercel in (False, True):
+            if is_vercel:
+                monkeypatch.setenv("VERCEL", "1")
+            else:
+                monkeypatch.delenv("VERCEL", raising=False)
+            monkeypatch.setenv("FINQUANT_REVIEW_API_KEY", "test-secret-review-token")
+
+            q_tok = c.get("/api/financial/review/queue?ticker=RELIANCE&limit=1").json()
+            assert q_tok["auth_mode"] == "token_protected"
+            assert q_tok["write_enabled"] is False
+            assert "read-only" in q_tok["auth_notice"].lower()
+            assert (
+                c.get("/api/platform/runtime-capabilities").json()["review_auth_mode"]
+                == "token_protected"
+            )
+            assert c.get("/api/platform/status").json()["review_auth_mode"] == "token_protected"
+
+            r_missing = c.post(
+                f"/api/financial/facts/{sample_fact.fact_id}/review", json=review_body
+            )
+            assert r_missing.status_code == 401
+            assert r_missing.headers.get("X-FinQuant-Review-Mode") == "token-protected"
+
+            r_wrong = c.post(
+                f"/api/financial/facts/{sample_fact.fact_id}/review",
+                headers={"X-Review-Key": "wrong-token"},
+                json=review_body,
+            )
+            assert r_wrong.status_code == 401
+
+            r_ok = c.post(
+                f"/api/financial/facts/{sample_fact.fact_id}/review",
+                headers={"X-Review-Key": "test-secret-review-token"},
+                json=review_body,
+            )
+            assert r_ok.status_code == 200
+            assert r_ok.headers.get("X-FinQuant-Review-Mode") == "token-protected"
+            assert iso_store.get_fact(sample_fact.fact_id).raw_value == orig_raw
+    finally:
+        app.dependency_overrides.pop(get_fact_store, None)
 
 
 # --- 24. No Secrets Leaked in Platform Status / Runtime Caps ---
@@ -493,8 +571,10 @@ def test_25_runtime_capabilities_reports_serverless_limits(monkeypatch):
     assert caps_local["serverless_limitations"]
 
     monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.delenv("FINQUANT_REVIEW_API_KEY", raising=False)
     caps_v = get_runtime_capabilities()
     assert caps_v["runtime_environment"] == "vercel_serverless"
+    assert caps_v["review_auth_mode"] == "disabled"
 
 
 # --- 26. Partial Subsystem Isolation ---

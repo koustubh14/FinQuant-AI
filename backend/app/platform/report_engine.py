@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import ROOT, settings
+from app.financial.api import review_auth_mode
 from app.financial.claims import verify_claim
 from app.financial.formulas import (
     FORMULA_REGISTRY,
@@ -363,13 +364,10 @@ def get_runtime_capabilities() -> dict[str, Any]:
         .get("includeFiles")
     )
     is_vercel = bool(settings.vercel or os.getenv("VERCEL"))
-    review_auth_mode = (
-        "token_protected" if os.getenv("FINQUANT_REVIEW_API_KEY") else "development_unauthenticated"
-    )
     return {
         "runtime_environment": "vercel_serverless" if is_vercel else "local_python",
         "persistence_enabled": settings.persistence_enabled,
-        "review_auth_mode": review_auth_mode,
+        "review_auth_mode": review_auth_mode(),
         "packages_available": {
             "faiss": _has_pkg("faiss"),
             "torch": _has_pkg("torch"),

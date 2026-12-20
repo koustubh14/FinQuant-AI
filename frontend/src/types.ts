@@ -329,6 +329,19 @@ export interface FinancialFact {
   last_reviewed_at?: string | null;
 }
 
+export type ReviewAuthMode = 'disabled' | 'token_protected' | 'development_unauthenticated';
+
+export interface FactReviewQueueResponse {
+  total: number;
+  returned: number;
+  human_verified_count: number;
+  flagged_count: number;
+  auth_mode: ReviewAuthMode;
+  auth_notice: string;
+  write_enabled: boolean;
+  items: FactReviewQueueItem[];
+}
+
 export interface FactReviewQueueItem extends FinancialFact {
   accounting_origin: string;
   supporting_passage: string | null;

@@ -639,7 +639,10 @@ Hardens cross-module integration, reproducibility, provenance tagging, exports, 
 - **Portfolio Risk & Forecast Linkage:** Wires `RiskAuditStore` (`list_by_symbol` / `get`) and `ForecastAuditStore` (`get`) into `assemble_research_report()`, allowing explicit attachment of immutable `forecast_run_ids` and multi-asset `risk_analysis_ids` (marking missing IDs honestly as `unavailable`).
 - **7-Indicator Coverage Dashboard (`GET /api/platform/dashboard/summary`):** Separately reports `official_filings`, `financial_statements`, `banking_metrics`, `historical_prices`, `forecast_validation`, `risk_analysis`, and `human_reviewed_facts` for all 7 issuers with `overall_quality_score = null` (never fabricated; market prices never imply filing coverage).
 - **Safe Complete Exports:** Untruncated **Markdown** (`/markdown`), **JSON** (`/{research_id}`), formula-injection-neutralized **CSV** (`/csv`), and XSS-escaped print-friendly **HTML/PDF** (`/html`).
-- **Human-Review Authorization Notice:** `POST /api/financial/facts/{fact_id}/review` enforces `X-Review-Key` when `FINQUANT_REVIEW_API_KEY` is configured and otherwise emits `X-FinQuant-Review-Mode: development-unauthenticated` and labels review endpoints as restricted development functionality (not multi-user authenticated).
+- **Human-Review Authorization Modes:** `POST /api/financial/facts/{fact_id}/review` and `GET /api/financial/review/queue` enforce three consistent modes (also reported by `/api/platform/runtime-capabilities` and `/api/platform/status`):
+  - `development_unauthenticated` (local dev, no `FINQUANT_REVIEW_API_KEY`): `write_enabled=true`
+  - `token_protected` (any env with `FINQUANT_REVIEW_API_KEY`): requires `X-Review-Key` via constant-time comparison (`401` otherwise); browser UI remains read-only (`write_enabled=false`)
+  - `disabled` (Vercel deployment without `FINQUANT_REVIEW_API_KEY`): rejects POST submissions with `503` and keeps the queue read-only (`write_enabled=false`)
 
 ### Local vs. Serverless (Vercel) Capability Matrix
 
