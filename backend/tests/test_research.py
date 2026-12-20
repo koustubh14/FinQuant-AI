@@ -65,10 +65,16 @@ def test_company_registry_and_corporate_actions():
 def test_ixbrl_html_extraction(tmp_path):
     ixbrl = tmp_path / "INTEGRATED_FILING_INDAS_iXBRL_WEB.html"
     ixbrl.write_text(
-        "<html><body><ix:header><ix:hidden>hidden</ix:hidden></ix:header>"
+        "<html><body><ix:header>"
+        '<xbrli:context id="Q2FY27">'
+        '<xbrli:entity><xbrli:identifier scheme="http://www.nseindia.com">INE1TAE01010</xbrli:identifier></xbrli:entity>'
+        "<xbrli:period><xbrli:startdate>2026-07-01</xbrli:startdate><xbrli:enddate>2026-09-30</xbrli:enddate></xbrli:period>"
+        "</xbrli:context>"
+        '<xbrli:unit id="INR_CR"><xbrli:measure>iso4217:INR</xbrli:measure></xbrli:unit>'
+        "<ix:hidden>hidden</ix:hidden></ix:header>"
         "<p>Consolidated financial results in ₹ crores.</p>"
-        '<ix:nonfraction name="ind-as:RevenueFromOperations" contextref="Q2FY27" unitref="INR">12345.6</ix:nonfraction>'
-        '<ix:nonfraction name="ind-as:ProfitBeforeTax" contextref="Q2FY27" unitref="INR">1456.2</ix:nonfraction>'
+        '<ix:nonfraction name="ind-as:RevenueFromOperations" contextref="Q2FY27" unitref="INR_CR" scale="7" decimals="-5">12345.6</ix:nonfraction>'
+        '<ix:nonfraction name="ind-as:ProfitBeforeTax" contextref="Q2FY27" unitref="INR_CR" scale="7" sign="-">456.2</ix:nonfraction>'
         "</body></html>",
         encoding="utf-8",
     )
@@ -76,8 +82,14 @@ def test_ixbrl_html_extraction(tmp_path):
 
     pages, total, empty, ocr, failed, method = extract_document(ixbrl)
     assert total == 1 and not empty and not ocr and not failed
-    assert method == "bs4-ixbrl-v1"
-    assert pages[0].tables and "RevenueFromOperations" in pages[0].tables[0]["text"]
+    assert method == "bs4-ixbrl-v2"
+    assert pages[0].tables
+    tbl_text = pages[0].tables[0]["text"]
+    assert "RevenueFromOperations" in tbl_text
+    assert "2026-07-01..2026-09-30" in tbl_text
+    assert "scale=10^7" in tbl_text
+    assert "-456.2" in tbl_text
+    assert "INE1TAE01010" in tbl_text
 
 
 def test_url_validation_sha256_and_html_table_extraction(tmp_path):

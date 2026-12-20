@@ -260,6 +260,50 @@ class IndiaResearchIndex:
                 warnings=["Abstained: query requests real-time or future market data."],
             )
 
+        # Deterministic cross-entity mismatch guard: if the query explicitly asks for
+        # another issuer's figures while strictly filtered to a single ticker (no peer_tickers),
+        # abstain rather than returning the filtered issuer's unrelated text.
+        if request.ticker and not request.peer_tickers:
+            import re as _re
+
+            target_upper = request.ticker.strip().upper()
+            other_symbols = {
+                "RELIANCE": r"\breliance\b",
+                "HDFCBANK": r"\bhdfc\s+bank\b|\bhdfcbank\b",
+                "TCS": r"\btcs\b|\btata\s+consultancy\b",
+                "INFY": r"\binfosys\b|\binfy\b",
+                "TMPV": r"\btmpv\b|\btmpvl\b|\bpassenger\s+vehicles?\s+jlr\b",
+                "TMCV": r"\btmcv\b|\btml\s+commercial\b",
+            }
+            if _re.search(
+                r"\bfiltered\s+(?:strictly\s+)?to\b|\bonly\s+for\b|\bstrictly\s+to\b",
+                request.query,
+                _re.I,
+            ):
+                for sym, pat in other_symbols.items():
+                    if sym != target_upper and _re.search(pat, request.query, _re.I):
+                        return ResearchSearchResponse(
+                            status="evidence_not_found",
+                            evidence_note=(
+                                f"Cross-entity mismatch: query references {sym} disclosures "
+                                f"while strictly filtered to {target_upper}. Use peer_tickers "
+                                "for explicit multi-company comparisons."
+                            ),
+                            query=request.query,
+                            tickers_searched=[target_upper],
+                            filters_applied={"ticker": target_upper},
+                            strategy_requested=request.strategy,
+                            dense_backend="unavailable",
+                            reranker_mode="none",
+                            candidates_considered=0,
+                            retrieval_ms=0.0,
+                            rerank_ms=0.0,
+                            results=[],
+                            warnings=[
+                                f"Abstained to prevent cross-entity confusion between {sym} and {target_upper}."
+                            ],
+                        )
+
         candidates, tickers = self.filter_chunks(request)
         filters = {
             "tickers": tickers,

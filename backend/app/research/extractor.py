@@ -286,38 +286,104 @@ def extract_html_pages(
     )
 
 
+def _parse_ixbrl_contexts(soup: BeautifulSoup) -> tuple[dict[str, str], dict[str, str]]:
+    """Extract XBRL context period labels and entity identifiers from ix:header/xbrli:context."""
+    periods: dict[str, str] = {}
+    entities: dict[str, str] = {}
+    for ctx in soup.find_all(["xbrli:context", "context"]):
+        cid = ctx.get("id") or ""
+        if not cid:
+            continue
+        ent = ctx.find(["xbrli:identifier", "identifier"])
+        if ent:
+            entities[cid] = WHITESPACE_RE.sub(" ", ent.get_text(" ", strip=True)).strip()
+        instant = ctx.find(["xbrli:instant", "instant"])
+        if instant:
+            periods[cid] = f"as of {instant.get_text(strip=True)}"
+            continue
+        start = ctx.find(["xbrli:startdate", "startdate"])
+        end = ctx.find(["xbrli:enddate", "enddate"])
+        if start and end:
+            periods[cid] = f"{start.get_text(strip=True)}..{end.get_text(strip=True)}"
+    return periods, entities
+
+
+def _parse_ixbrl_units(soup: BeautifulSoup) -> dict[str, str]:
+    units: dict[str, str] = {}
+    for u in soup.find_all(["xbrli:unit", "unit"]):
+        uid = u.get("id") or ""
+        meas = u.find(["xbrli:measure", "measure"])
+        if uid and meas:
+            units[uid] = meas.get_text(strip=True).split(":")[-1]
+    return units
+
+
 def extract_ixbrl_pages(
     path: Path,
     *,
     default_basis: ReportingBasis = "unknown",
 ) -> tuple[list[ExtractedPage], int, list[int], list[int], list[int], str]:
-    """Extract tables, text, and inline XBRL facts from NSE IndAS Integrated Filing iXBRL HTML."""
+    """Extract structured inline XBRL facts (context, period, entity, unit, scale, sign) and tables."""
     raw = path.read_bytes()
     soup = BeautifulSoup(raw, "html.parser")
+    periods, entities = _parse_ixbrl_contexts(soup)
+    unit_map = _parse_ixbrl_units(soup)
+
+    # Now decompose hidden headers before reading visible body text
     for tag in soup.find_all(["script", "style", "noscript", "ix:header", "ix:hidden"]):
         tag.decompose()
 
-    # Collect compact structured facts (concept=value) when iXBRL tags are present
+    fact_records: list[dict[str, str]] = []
     fact_lines: list[str] = []
     for tag in soup.find_all(["ix:nonfraction", "ix:nonnumeric"]):
         name = tag.get("name") or ""
-        val = WHITESPACE_RE.sub(" ", tag.get_text(" ", strip=True)).strip()
-        if not name or not val:
+        raw_val = WHITESPACE_RE.sub(" ", tag.get_text(" ", strip=True)).strip()
+        if not name or not raw_val:
             continue
         ctx = tag.get("contextref") or ""
-        unit = tag.get("unitref") or ""
+        unit_ref = tag.get("unitref") or ""
+        unit_label = unit_map.get(unit_ref, unit_ref)
+        scale = str(tag.get("scale") or "")
+        sign = str(tag.get("sign") or "")
+        decimals = str(tag.get("decimals") or "")
+        period = periods.get(ctx, ctx)
+        entity = entities.get(ctx, "")
         short_name = name.split(":")[-1]
-        suffix = f" ({ctx}{', ' + unit if unit else ''})" if ctx else ""
-        fact_lines.append(f"{short_name}{suffix} | {val}")
+        signed_val = f"-{raw_val}" if sign == "-" and not raw_val.startswith("-") else raw_val
+        meta_parts = [
+            p
+            for p in [
+                period,
+                f"unit={unit_label}" if unit_label else "",
+                f"scale=10^{scale}" if scale else "",
+                f"dec={decimals}" if decimals else "",
+                f"entity={entity}" if entity else "",
+            ]
+            if p
+        ]
+        fact_records.append(
+            {
+                "name": name,
+                "context": ctx,
+                "period": period,
+                "entity": entity,
+                "unit": unit_label,
+                "scale": scale,
+                "sign": sign,
+                "value": signed_val,
+            }
+        )
+        fact_lines.append(f"{short_name} | {signed_val} | {'; '.join(meta_parts)}")
 
     root = soup.body or soup
     tables: list[dict] = []
     if fact_lines:
         tables.append(
             {
-                "title": "Inline XBRL Tagged Financial Facts",
+                "title": "Inline XBRL Tagged Financial Facts (Structured)",
                 "units": detect_units("\n".join(fact_lines[:30])),
-                "text": "\n".join(fact_lines[:150]),
+                "text": "\n".join(fact_lines[:250]),
+                "facts": fact_records[:250],
             }
         )
     for table in root.find_all("table"):
@@ -347,7 +413,7 @@ def extract_ixbrl_pages(
             [1],
             [],
             [],
-            "bs4-ixbrl-v1",
+            "bs4-ixbrl-v2",
         )
     return (
         [
@@ -365,7 +431,7 @@ def extract_ixbrl_pages(
         [],
         [],
         [],
-        "bs4-ixbrl-v1",
+        "bs4-ixbrl-v2",
     )
 
 

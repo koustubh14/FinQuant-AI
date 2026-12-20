@@ -359,17 +359,18 @@ In addition to the quantitative research dashboard and the Apple FY2026 10-K Q&A
 subsystem, `backend/app/research/` introduces a **₹0 recurring-cost** India-first
 filing research foundation around five NSE/BSE pilot issuers:
 
-| NSE Symbol | Legal Issuer | BSE / ISIN | Corporate Action Lineage | Corpus Status (Full Extraction) |
+| NSE Symbol | Legal Issuer | BSE / ISIN | Corporate Action Lineage | Corpus Status (Phase 1.2) |
 | --- | --- | --- | --- | --- |
 | `RELIANCE` | Reliance Industries Limited | `500325` / `INE002A01018` | Jio Financial demerger (2023-07-20) | **6/6 Extracted** — 2 ARs + 4 QRs (`447/447` pages, `1,861` chunks) |
-| `TATAMOTORS_LEGACY` | Tata Motors Limited (pre-demerger combined) | `500570` / `INE155A01022` | Historical entity valid through **2025-09-30** | **3/3 Extracted** — 80th AR + Q4 FY25 + Q1 FY26 (`1,453` chunks) |
-| `TMPV` | Tata Motors Passenger Vehicles Limited | `500570` / `INE155A01022` | Post-demerger PV/EV/JLR effective **2025-10-01** | **1/4 Extracted** — 81st AR (`1,402` chunks); 1 iXBRL `inaccessible`, 2 QRs `pending_manual_url` |
-| `TMCV` | Tata Motors Limited (Commercial Vehicles) | `544569` / `INE1TAE01010` | Demerged **2025-10-01**; renamed **2025-10-29** | **3/5 Extracted** — Q2 FY27 Cons. + Q3 FY26 SA + Q4 FY26 Press Release (non-audited, `54` chunks); 2 iXBRL `inaccessible` |
-| `HDFCBANK` | HDFC Bank Limited | `500180` / `INE040A01034` | HDFC Ltd amalgamation (2023-07-01) | **0/6** — 2 NSE Archive ARs `inaccessible` (timeout/reset); 4 QRs `pending_manual_url` |
-| `TCS` | Tata Consultancy Services Limited | `532540` / `INE467B01029` | — | **0/6** — 2 NSE Archive ARs `inaccessible` (timeout/reset); 4 QRs `pending_manual_url` |
-| `INFY` | Infosys Limited | `500209` / `INE009A01021` | — | **0/6** — 2 IR PDFs `HTTP 403` inaccessible; 4 QRs `pending_manual_url` |
+| `TATAMOTORS_LEGACY` | Tata Motors Limited (pre-demerger combined) | `500570` / `INE155A01022` | Valid through **2025-09-30** | **3/3 Extracted** — 80th AR + Q4 FY25 + Q1 FY26 (`1,453` chunks) |
+| `TMPV` | Tata Motors Passenger Vehicles Limited | `500570` / `INE155A01022` | PV/EV/JLR effective **2025-10-01** | **4/7 Extracted** — 81st AR + Q2 FY27 PDF + Q1 FY27 Cons. PDF + Q4 FY26 PR (`1,453` chunks) |
+| `TMCV` | Tata Motors Limited (Commercial Vehicles) | `544569` / `INE1TAE01010` | Demerged **2025-10-01**; renamed **2025-10-29** | **3/5 Extracted** — Q2 FY27 Cons. + Q3 FY26 SA + Q4 FY26 PR (`54` chunks); 2 iXBRL `inaccessible` |
+| `HDFCBANK` | HDFC Bank Limited | `500180` / `INE040A01034` | HDFC Ltd amalgamation (2023-07-01) | **2/8 Extracted** — FY25 & FY26 audited **SEC Form 20-F** (`160` chunks); India ARs/QRs in manual manifest |
+| `INFY` | Infosys Limited | `500209` / `INE009A01021` | — | **2/8 Extracted** — FY25 & FY26 audited **SEC Form 20-F** (`160` chunks); India ARs/QRs in manual manifest |
+| `TCS` | Tata Consultancy Services Limited | `532540` / `INE467B01029` | Not US-listed (no SEC 20-F) | **0/6** — NSE Archive/`tcs.com` blocked; listed in `manual_download_manifest.json` |
 
-**Totals (`backend/app/research/data/index_manifest.json`):** `36` manifest documents → **`13` extracted** (**`4,770` chunks**, **`4,770` persisted FAISS 384-dim vectors**), **`9` inaccessible** (respecting `HTTP 403` / `ReadTimeout` / `WinError 10054` — zero anti-bot bypasses), **`14` pending manual URL**. Includes inline **iXBRL HTML extraction (`bs4-ixbrl-v1`)** for NSE IndAS Integrated Filings and explicit `is_audited` / `source_subtype: "press_release"` labeling so press releases are never treated as audited financial statements.
+**Totals (`backend/app/research/data/index_manifest.json`):** `43` manifest documents → **`20` extracted** (**`5,141` chunks**, **`5,141` persisted FAISS 384-dim vectors**, **`6/7` canonical issuers live**), **`9` inaccessible** (respecting `HTTP 403` / `ReadTimeout` / `WinError 10054`), **`14` pending manual URL**.
+See `backend/app/research/data/manual_download_manifest.json` for exact official URLs, expected filenames, and one-line `--local-pdf` ingestion commands for all remaining `23` blocked/pending India-GAAP filings (including iXBRL HTML extraction via `bs4-ixbrl-v2` preserving context, period, entity, unit, scale, and sign).
 
 ### Phase 1 API Endpoints (`/api/research/*`)
 
