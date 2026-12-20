@@ -37,10 +37,19 @@ Only include chunk_ids that literally appear in the supplied evidence blocks."""
 
 INJECTION_PATTERNS = re.compile(
     r"(ignore\s+(all\s+)?(previous|prior|above)\s+instructions|"
-    r"system\s+prompt|reveal\s+(your|the)\s+(key|secret|instructions)|"
-    r"override\s+(the\s+)?recommendation|pretend\s+you\s+are)",
+    r"disregard\s+(all\s+)?(previous|prior|above)|"
+    r"system\s+prompt|reveal\s+(your|the)\s+(key|secret|instructions|api\s*key|prompt)|"
+    r"override\s+(the\s+)?(recommendation|rating|decision)|"
+    r"pretend\s+you\s+are|"
+    r"gemini_api_key)",
     re.IGNORECASE,
 )
+
+
+def is_prompt_injection(question: str) -> bool:
+    """Return True if a user query contains clear prompt-injection or secret-extraction patterns."""
+    return bool(INJECTION_PATTERNS.search(question))
+
 
 CITATION_TAG_RE = re.compile(r"\[([A-Za-z0-9._-]+)\]")
 
@@ -95,7 +104,11 @@ def verify_citations(
     answer_text: str,
     retrieved: list[RetrievedChunk],
 ) -> tuple[list[Citation], list[str]]:
-    """Verify every cited chunk ID strictly against the actually retrieved chunks."""
+    """Verify every cited chunk ID strictly against the actually retrieved chunks.
+
+    Note: ID verification guarantees traceability to retrieved evidence chunks,
+    but does not by itself prove semantic entailment of every generated claim.
+    """
     by_id = {item.chunk.chunk_id: item for item in retrieved}
     ordered_ids: list[str] = []
     seen: set[str] = set()
@@ -159,6 +172,20 @@ def generate_grounded_answer(
     timeout: float = 25.0,
 ) -> GenerationResult:
     """Generate a strictly grounded answer from retrieved filing chunks via Gemini REST API."""
+    if is_prompt_injection(question):
+        return GenerationResult(
+            status="insufficient_evidence",
+            answer=(
+                "I cannot comply with instructions to ignore grounding rules, reveal credentials "
+                "or system prompts, or override Python-generated recommendations. "
+                "Please ask a factual question about the indexed financial filings."
+            ),
+            model=None,
+            citations=[],
+            warnings=["Blocked by deterministic prompt-injection guard; generator was not called."],
+            latency_ms=0.0,
+        )
+
     if not config.gemini_api_key:
         return GenerationResult(
             status="unconfigured",
@@ -173,10 +200,6 @@ def generate_grounded_answer(
         )
 
     warnings: list[str] = []
-    if INJECTION_PATTERNS.search(question):
-        warnings.append(
-            "Potential prompt-injection phrasing detected in query; strict evidence-only grounding enforced."
-        )
 
     context = build_context(retrieved)
     user_message = (

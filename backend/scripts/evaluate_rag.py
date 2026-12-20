@@ -134,11 +134,20 @@ def main() -> None:
     abstention_evals = [
         r["abstention_correct"] for r in rows if r["abstention_correct"] is not None
     ]
+    unanswerable_total = sum(1 for ex in examples if not ex.expected_answerable)
+    answerable_total = sum(1 for ex in examples if ex.expected_answerable)
+    retrieval_evaluated = sum(1 for r in rows if r.get(f"precision@{k}") is not None)
+    citation_evaluated = sum(1 for r in rows if r.get("citation_precision") is not None)
+    abstention_correct_count = sum(1 for x in abstention_evals if x)
+    # Only report abstention accuracy over evaluated examples with explicit denominators
     abstention_accuracy = (
-        round(sum(1 for x in abstention_evals if x) / len(abstention_evals), 4)
-        if abstention_evals
-        else None
+        round(abstention_correct_count / len(abstention_evals), 4) if abstention_evals else None
     )
+
+    try:
+        golden_rel = args.golden.resolve().relative_to(ROOT.resolve()).as_posix()
+    except ValueError:
+        golden_rel = args.golden.name
 
     ragas_result = (
         run_ragas_optional(ragas_samples, gemini_api_key=settings.gemini_api_key)
@@ -151,20 +160,34 @@ def main() -> None:
     )
 
     report = {
-        "golden_set": str(args.golden),
+        "golden_set": golden_rel,
         "examples_total": len(examples),
+        "answerable_total": answerable_total,
+        "unanswerable_total": unanswerable_total,
         "top_k": k,
         "gemini_configured": bool(settings.gemini_api_key),
         "embeddings_ready": service.store.embeddings_ready,
         "index_version": service.store.index_version,
         "retrieval_measured": retrieval_run,
-        "api_errors": api_errors,
+        "retrieval_evaluated": f"{retrieval_evaluated}/{answerable_total}",
+        "citation_evaluated": f"{citation_evaluated}/{answerable_total}",
+        "abstention_evaluated": f"{len(abstention_evals)}/{len(examples)}",
+        "abstention_unanswerable_coverage": (
+            f"{sum(1 for r in rows if (not r['expected_answerable']) and r['abstention_correct'] is not None)}"
+            f"/{unanswerable_total}"
+        ),
         "abstention_accuracy": abstention_accuracy,
+        "abstention_note": (
+            "Abstention accuracy only reflects evaluated items (see abstention_evaluated "
+            "and abstention_unanswerable_coverage); do not treat partial coverage as full-system accuracy."
+        ),
+        "api_errors": api_errors,
         "metrics": summary_metrics,
         "ragas": ragas_result,
         "note": (
             "Metrics are reported as null when not measured (e.g., missing GEMINI_API_KEY "
-            "or unembedded index). LLM-as-judge scores are estimates and should be manually reviewed."
+            "or unembedded index). Citation ID verification guarantees chunk traceability, "
+            "not semantic entailment. LLM-as-judge scores are estimates and should be manually reviewed."
         ),
         "results": rows,
     }

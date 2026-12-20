@@ -334,7 +334,8 @@ uv run python backend/scripts/evaluate_rag.py
 - **Current environment status:** `GEMINI_API_KEY` is not configured, so the bundled index currently ships with **chunks only (`embeddings_present: false`)**.
 - **Retrieval metrics (`Precision@5`, `Recall@5`, `Hit Rate@5`, `MRR@5`, `nDCG@5`):** Not yet measured (reported honestly as `null` in `rag_eval_report.json` until embeddings are generated with `GEMINI_API_KEY`).
 - **RAGAS LLM-as-judge evaluation:** Integrated as an optional dependency group (`uv sync --group eval`) and intentionally excluded from CI and Vercel runtime.
-- **Cross-company/unconfigured smoke run:** `api_errors: 0`, `abstention_accuracy: 1.0` on unindexed tickers in the evaluation run.
+- **Cross-company/injection/unconfigured smoke run:** `api_errors: 0`, `abstention_accuracy: 1.0` over the `4/24` evaluated items (2 unindexed tickers `MSFT`/`NVDA` + 2 deterministically blocked prompt-injection attempts; **not** full-system accuracy). All 18 answerable AAPL items remain unmeasured until `GEMINI_API_KEY` is configured.
+- **Security & citation limitation:** Clearly malicious prompt-injection inputs are deterministically blocked before calling the embedder or generator (`status: "insufficient_evidence"`). Citation ID verification guarantees traceability to retrieved chunks, **not** semantic entailment of every generated claim.
 
 ## Disclaimer
 

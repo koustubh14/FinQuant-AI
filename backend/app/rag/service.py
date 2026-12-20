@@ -4,7 +4,7 @@ import time
 
 from app.core.config import Settings
 from app.rag.embeddings import EmbeddingError, GeminiEmbedder
-from app.rag.generator import generate_grounded_answer
+from app.rag.generator import generate_grounded_answer, is_prompt_injection
 from app.rag.retriever import FinancialRetriever
 from app.rag.schemas import (
     EvidenceItem,
@@ -97,6 +97,23 @@ class FinancialRAGService:
             filters["fiscal_year"] = request.fiscal_year
         if request.document_type is not None:
             filters["document_type"] = request.document_type.upper()
+
+        # 0. Deterministic safe-abstention for clearly malicious prompt-injection inputs
+        if is_prompt_injection(request.question):
+            return RAGAskResponse(
+                status="insufficient_evidence",
+                ticker=request.ticker,
+                answer=(
+                    "I cannot comply with instructions to ignore grounding rules, reveal "
+                    "credentials or system prompts, or override Python-generated recommendations. "
+                    "Please ask a factual question about the indexed financial filings."
+                ),
+                retrieval=self._empty_retrieval_meta(request, filters=filters),
+                latency=LatencyInfo(total_ms=round((time.perf_counter() - started) * 1000, 2)),
+                warnings=[
+                    "Blocked by deterministic prompt-injection guard; embedder and generator were not called."
+                ],
+            )
 
         # 1. Check whether documents exist for the requested ticker/filters
         if not self.store.has_documents(
