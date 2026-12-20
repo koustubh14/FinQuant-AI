@@ -95,46 +95,106 @@ DEFAULT_COMPANIES: list[CompanyRecord] = [
         ],
     ),
     CompanyRecord(
-        company_id="IND-TATAMOTORS-INE155A01022",
-        legal_issuer="Tata Motors Limited (pre-demerger) / Tata Motors Passenger Vehicles Limited",
-        nse_symbol="TATAMOTORS",
+        company_id="IND-TATAMOTORS-LEGACY-INE155A01022",
+        legal_issuer="Tata Motors Limited (pre-demerger combined entity)",
+        nse_symbol="TATAMOTORS_LEGACY",
         bse_code="500570",
         isin="INE155A01022",
         cin=None,
         exchange="NSE/BSE",
         sector="Automobiles",
-        industry="Passenger Vehicles, EVs, JLR & Commercial Vehicles (split effective 2025-10-01)",
+        industry="Combined Passenger Vehicles, EVs, JLR & Commercial Vehicles (pre-demerger)",
         official_ir_url="https://cars.tatamotors.com/investors/financial-information/annual-reports.html",
         official_exchange_urls={
             "nse": "https://www.nseindia.com/get-quotes/equity?symbol=TATAMOTORS",
             "bse": "https://www.bseindia.com/stock-share-price/tata-motors-ltd/tatamotors/500570/",
         },
-        aliases=[
-            "Tata Motors",
-            "TATAMOTORS",
-            "Tata Motors Passenger Vehicles",
-            "TMPVL",
-            "TML Commercial Vehicles",
-        ],
+        aliases=["TATAMOTORS", "Tata Motors (Legacy)", "Tata Motors Pre-Demerger"],
+        valid_until="2025-09-30",
+        is_active=False,
         corporate_events=[
             CorporateEvent(
                 event_type="demerger",
                 effective_date="2025-10-01",
                 record_date="2025-10-14",
                 summary=(
-                    "Composite scheme of arrangement demerged Commercial Vehicles (CV) and Passenger "
-                    "Vehicles/EV/JLR (TMPVL) into two separately listed entities on a 1:1 entitlement basis."
+                    "Demerged into two separately listed companies: Tata Motors Passenger Vehicles "
+                    "Limited (TMPV, INE155A01022) and Tata Motors Limited — Commercial Vehicles "
+                    "(TMCV, INE1TAE01010) on a 1:1 entitlement basis."
                 ),
                 impact_note=(
-                    "CRITICAL IDENTITY WARNING: Do NOT mix pre-Oct-2025 consolidated Tata Motors figures "
-                    "with post-demerger TMPVL or TML Commercial Vehicles filings without explicit adjustment."
+                    "Historical entity valid through 2025-09-30. Do NOT merge pre-demerger "
+                    "combined figures directly with TMPV or TMCV post-demerger filings."
                 ),
             )
         ],
-        identity_note=(
-            "Demerger effective 2025-10-01. Always verify legal_issuer and reporting_period "
-            "before comparing pre- and post-demerger disclosures."
-        ),
+        identity_note="Historical pre-demerger entity (symbol TATAMOTORS, valid through 2025-09-30).",
+    ),
+    CompanyRecord(
+        company_id="IND-TMPV-INE155A01022",
+        legal_issuer="Tata Motors Passenger Vehicles Limited",
+        nse_symbol="TMPV",
+        bse_code="500570",
+        isin="INE155A01022",
+        cin=None,
+        exchange="NSE/BSE",
+        sector="Automobiles",
+        industry="Passenger Vehicles, Electric Vehicles & Jaguar Land Rover (JLR)",
+        official_ir_url="https://cars.tatamotors.com/investors/financial-information/annual-reports.html",
+        official_exchange_urls={
+            "nse": "https://www.nseindia.com/get-quotes/equity?symbol=TMPV",
+            "bse": "https://www.bseindia.com/stock-share-price/tata-motors-passenger-vehicles-ltd/tmpv/500570/",
+        },
+        aliases=["TMPV", "TMPVL", "Tata Motors Passenger Vehicles"],
+        predecessor_company_id="IND-TATAMOTORS-LEGACY-INE155A01022",
+        valid_from="2025-10-01",
+        is_active=True,
+        corporate_events=[
+            CorporateEvent(
+                event_type="demerger",
+                effective_date="2025-10-01",
+                record_date="2025-10-14",
+                summary="Retained passenger vehicles, EVs, and JLR undertakings following demerger of commercial vehicles into TMCV.",
+                impact_note="Predecessor: IND-TATAMOTORS-LEGACY-INE155A01022. Do NOT mix with TMCV commercial-vehicle disclosures.",
+            )
+        ],
+        identity_note="Post-demerger passenger vehicles/EV/JLR entity effective 2025-10-01.",
+    ),
+    CompanyRecord(
+        company_id="IND-TMCV-INE1TAE01010",
+        legal_issuer="Tata Motors Limited (Commercial Vehicles)",
+        nse_symbol="TMCV",
+        bse_code="544569",
+        isin="INE1TAE01010",
+        cin=None,
+        exchange="NSE/BSE",
+        sector="Automobiles",
+        industry="Commercial Vehicles & Related Investments",
+        official_ir_url="https://cv.tatamotors.com/investors",
+        official_exchange_urls={
+            "nse": "https://www.nseindia.com/get-quotes/equity?symbol=TMCV",
+            "bse": "https://www.bseindia.com/stock-share-price/tata-motors-ltd/tmcv/544569/",
+        },
+        aliases=["TMCV", "TML Commercial Vehicles", "Tata Motors CV"],
+        predecessor_company_id="IND-TATAMOTORS-LEGACY-INE155A01022",
+        valid_from="2025-10-01",
+        is_active=True,
+        corporate_events=[
+            CorporateEvent(
+                event_type="demerger",
+                effective_date="2025-10-01",
+                record_date="2025-10-14",
+                summary="Commercial vehicles undertaking demerged from pre-demerger Tata Motors Limited into separately listed entity.",
+                impact_note="Predecessor: IND-TATAMOTORS-LEGACY-INE155A01022. Renamed from TML Commercial Vehicles Limited to Tata Motors Limited on 2025-10-29.",
+            ),
+            CorporateEvent(
+                event_type="name_change",
+                effective_date="2025-10-29",
+                summary="Fresh Certificate of Incorporation renamed TML Commercial Vehicles Limited to Tata Motors Limited (NSE: TMCV, BSE: 544569).",
+                impact_note="Always check ISIN INE1TAE01010 to distinguish TMCV from historical TATAMOTORS_LEGACY (INE155A01022).",
+            ),
+        ],
+        identity_note="Post-demerger commercial vehicles entity (ISIN INE1TAE01010, BSE 544569).",
     ),
 ]
 

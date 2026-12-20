@@ -55,6 +55,10 @@ class CompanyRecord(BaseModel):
     official_ir_url: str
     official_exchange_urls: dict[str, str] = Field(default_factory=dict)
     aliases: list[str] = Field(default_factory=list)
+    predecessor_company_id: str | None = None
+    valid_from: str | None = None
+    valid_until: str | None = None
+    is_active: bool = True
     corporate_events: list[CorporateEvent] = Field(default_factory=list)
     identity_note: str | None = None
 
@@ -67,6 +71,8 @@ class DocumentManifestEntry(BaseModel):
     exchange: str = "NSE/BSE"
     isin: str | None = None
     document_type: DocumentType
+    source_subtype: str | None = None  # e.g., "press_release", "integrated_filing_ixbrl"
+    is_audited: bool | None = None
     financial_year: str  # e.g. "FY2025-26"
     reporting_period_start: str | None = None
     reporting_period_end: str | None = None
@@ -215,7 +221,7 @@ class ResearchSearchRequest(BaseModel):
         if value is None:
             return None
         cleaned = value.strip().upper()
-        if not cleaned or not all(ch.isalnum() or ch in ".-" for ch in cleaned):
+        if not cleaned or not all(ch.isalnum() or ch in ".-_" for ch in cleaned):
             raise ValueError("Invalid ticker symbol.")
         return cleaned
 
@@ -225,7 +231,7 @@ class ResearchSearchRequest(BaseModel):
         cleaned: list[str] = []
         for item in value:
             sym = item.strip().upper()
-            if not sym or not all(ch.isalnum() or ch in ".-" for ch in sym):
+            if not sym or not all(ch.isalnum() or ch in ".-_" for ch in sym):
                 raise ValueError(f"Invalid peer ticker: {item}")
             if sym not in cleaned:
                 cleaned.append(sym)

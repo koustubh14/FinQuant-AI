@@ -362,13 +362,14 @@ filing research foundation around five NSE/BSE pilot issuers:
 | NSE Symbol | Legal Issuer | BSE / ISIN | Corporate Action Lineage | Corpus Status (Full Extraction) |
 | --- | --- | --- | --- | --- |
 | `RELIANCE` | Reliance Industries Limited | `500325` / `INE002A01018` | Jio Financial demerger (2023-07-20) | **6/6 Extracted** — 2 ARs + 4 QRs (`447/447` pages, `1,861` chunks) |
-| `TATAMOTORS` | Tata Motors Ltd / TMPVL / CV | `500570` / `INE155A01022` | CV/PV demerger effective **2025-10-01** | **6/6 Extracted** — 2 ARs + 4 QRs (`1,189/1,191` pages, `2` empty/OCR, `2,903` chunks) |
-| `HDFCBANK` | HDFC Bank Limited | `500180` / `INE040A01034` | HDFC Ltd amalgamation (2023-07-01) | **0/6** — 2 ARs `HTTP 403` inaccessible; 4 QRs `pending_manual_url` |
-| `TCS` | Tata Consultancy Services Limited | `532540` / `INE467B01029` | — | **0/6** — 2 ARs `HTTP 403` inaccessible; 4 QRs `pending_manual_url` |
-| `INFY` | Infosys Limited | `500209` / `INE009A01021` | — | **0/6** — 2 ARs `HTTP 403` inaccessible; 4 QRs `pending_manual_url` |
+| `TATAMOTORS_LEGACY` | Tata Motors Limited (pre-demerger combined) | `500570` / `INE155A01022` | Historical entity valid through **2025-09-30** | **3/3 Extracted** — 80th AR + Q4 FY25 + Q1 FY26 (`1,453` chunks) |
+| `TMPV` | Tata Motors Passenger Vehicles Limited | `500570` / `INE155A01022` | Post-demerger PV/EV/JLR effective **2025-10-01** | **1/4 Extracted** — 81st AR (`1,402` chunks); 1 iXBRL `inaccessible`, 2 QRs `pending_manual_url` |
+| `TMCV` | Tata Motors Limited (Commercial Vehicles) | `544569` / `INE1TAE01010` | Demerged **2025-10-01**; renamed **2025-10-29** | **3/5 Extracted** — Q2 FY27 Cons. + Q3 FY26 SA + Q4 FY26 Press Release (non-audited, `54` chunks); 2 iXBRL `inaccessible` |
+| `HDFCBANK` | HDFC Bank Limited | `500180` / `INE040A01034` | HDFC Ltd amalgamation (2023-07-01) | **0/6** — 2 NSE Archive ARs `inaccessible` (timeout/reset); 4 QRs `pending_manual_url` |
+| `TCS` | Tata Consultancy Services Limited | `532540` / `INE467B01029` | — | **0/6** — 2 NSE Archive ARs `inaccessible` (timeout/reset); 4 QRs `pending_manual_url` |
+| `INFY` | Infosys Limited | `500209` / `INE009A01021` | — | **0/6** — 2 IR PDFs `HTTP 403` inaccessible; 4 QRs `pending_manual_url` |
 
-**Totals (`backend/evaluations/reports/india_ingestion_summary.json`):** `30` registered slots → **`12` extracted** (`1,636/1,638` pages, `2` empty/OCR pages flagged, `0` failed pages, **`4,764` chunks**, **`4,764` FAISS 384-dim vectors** in `6.98 MB`, peak Python traced memory **`258.22 MB`**), **`6` HTTP 403 inaccessible**, **`12` quarterly slots `pending_manual_url`**.
-Website access controls (`HTTP 403`) are respected — anti-bot protections are never bypassed.
+**Totals (`backend/app/research/data/index_manifest.json`):** `36` manifest documents → **`13` extracted** (**`4,770` chunks**, **`4,770` persisted FAISS 384-dim vectors**), **`9` inaccessible** (respecting `HTTP 403` / `ReadTimeout` / `WinError 10054` — zero anti-bot bypasses), **`14` pending manual URL**. Includes inline **iXBRL HTML extraction (`bs4-ixbrl-v1`)** for NSE IndAS Integrated Filings and explicit `is_audited` / `source_subtype: "press_release"` labeling so press releases are never treated as audited financial statements.
 
 ### Phase 1 API Endpoints (`/api/research/*`)
 

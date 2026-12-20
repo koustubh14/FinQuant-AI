@@ -146,7 +146,7 @@ export function IndiaResearchWorkspace() {
         <label className="rag-ticker">
           Company
           <select value={ticker} onChange={(e) => { setTicker(e.target.value); setFiscalYear('ALL') }}>
-            {(companies.length ? companies.map((c) => c.nse_symbol) : ['RELIANCE', 'TCS', 'INFY', 'HDFCBANK', 'TATAMOTORS']).map((sym) => (
+            {(companies.length ? companies.map((c) => c.nse_symbol) : ['RELIANCE', 'TCS', 'INFY', 'HDFCBANK', 'TATAMOTORS_LEGACY', 'TMPV', 'TMCV']).map((sym) => (
               <option key={sym} value={sym}>
                 {sym}
               </option>

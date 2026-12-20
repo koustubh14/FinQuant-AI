@@ -11,15 +11,17 @@
     "min_score": 0.06,
     "hosted_llm_enabled": false
   },
-  "index_created_at": "2026-12-20T19:20:52.961670+00:00",
-  "source_document_count": 30,
-  "indexed_document_count": 12,
-  "failed_document_count": 6,
-  "indexed_chunk_count": 4764,
+  "index_created_at": "2026-12-20T19:30:11.004175+00:00",
+  "source_document_count": 36,
+  "indexed_document_count": 13,
+  "failed_document_count": 9,
+  "indexed_chunk_count": 4770,
   "dense_index_ready": true,
   "companies_indexed": [
     "RELIANCE",
-    "TATAMOTORS"
+    "TATAMOTORS_LEGACY",
+    "TMCV",
+    "TMPV"
   ],
   "financial_years_indexed": [
     "FY2024-25",

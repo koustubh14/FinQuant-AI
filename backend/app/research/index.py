@@ -472,9 +472,21 @@ class IndiaResearchIndex:
                 f"Evidence spans multiple reporting periods ({', '.join(sorted(years_seen))}). "
                 "Deterministic cross-period numerical comparison is not yet implemented in Phase 1."
             )
-        if any(i.ticker == "TATAMOTORS" for i in items):
+        if any(i.ticker in {"TATAMOTORS_LEGACY", "TMPV", "TMCV"} for i in items):
             warnings.append(
-                "Tata Motors demerger effective 2025-10-01: verify legal_issuer and period before comparing pre- and post-demerger disclosures."
+                "Tata Motors demerger effective 2025-10-01: TATAMOTORS_LEGACY (pre-demerger), "
+                "TMPV (PV/EV/JLR, INE155A01022), and TMCV (Commercial Vehicles, INE1TAE01010) "
+                "are distinct legal issuers — do not combine their disclosures without adjustment."
+            )
+        if any(
+            (
+                self.doc_by_id.get(i.document_id)
+                and self.doc_by_id[i.document_id].source_subtype == "press_release"
+            )
+            for i in items
+        ):
+            warnings.append(
+                "Results include a non-audited press release; do not treat press releases as audited financial statements."
             )
 
         status = "further_verification_required" if len(years_seen) > 1 else "evidence_found"

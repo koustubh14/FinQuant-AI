@@ -286,6 +286,89 @@ def extract_html_pages(
     )
 
 
+def extract_ixbrl_pages(
+    path: Path,
+    *,
+    default_basis: ReportingBasis = "unknown",
+) -> tuple[list[ExtractedPage], int, list[int], list[int], list[int], str]:
+    """Extract tables, text, and inline XBRL facts from NSE IndAS Integrated Filing iXBRL HTML."""
+    raw = path.read_bytes()
+    soup = BeautifulSoup(raw, "html.parser")
+    for tag in soup.find_all(["script", "style", "noscript", "ix:header", "ix:hidden"]):
+        tag.decompose()
+
+    # Collect compact structured facts (concept=value) when iXBRL tags are present
+    fact_lines: list[str] = []
+    for tag in soup.find_all(["ix:nonfraction", "ix:nonnumeric"]):
+        name = tag.get("name") or ""
+        val = WHITESPACE_RE.sub(" ", tag.get_text(" ", strip=True)).strip()
+        if not name or not val:
+            continue
+        ctx = tag.get("contextref") or ""
+        unit = tag.get("unitref") or ""
+        short_name = name.split(":")[-1]
+        suffix = f" ({ctx}{', ' + unit if unit else ''})" if ctx else ""
+        fact_lines.append(f"{short_name}{suffix} | {val}")
+
+    root = soup.body or soup
+    tables: list[dict] = []
+    if fact_lines:
+        tables.append(
+            {
+                "title": "Inline XBRL Tagged Financial Facts",
+                "units": detect_units("\n".join(fact_lines[:30])),
+                "text": "\n".join(fact_lines[:150]),
+            }
+        )
+    for table in root.find_all("table"):
+        t_text = _html_table_text(table)
+        if len(t_text) >= 60:
+            tables.append({"title": None, "units": detect_units(t_text), "text": t_text})
+            table.decompose()
+
+    text = "\n".join(
+        WHITESPACE_RE.sub(" ", ln).strip()
+        for ln in root.get_text("\n", strip=True).splitlines()
+        if ln.strip()
+    )
+    if len(text) < 25 and not tables:
+        return (
+            [
+                ExtractedPage(
+                    page_number=1,
+                    text="",
+                    section="Empty iXBRL",
+                    has_text=False,
+                    ocr_required=False,
+                    consolidated_or_standalone=default_basis,
+                )
+            ],
+            1,
+            [1],
+            [],
+            [],
+            "bs4-ixbrl-v1",
+        )
+    return (
+        [
+            ExtractedPage(
+                page_number=1,
+                text=text,
+                section=detect_section(text, "Financial Results (iXBRL)"),
+                tables=tables,
+                has_text=True,
+                ocr_required=False,
+                consolidated_or_standalone=detect_reporting_basis(text, default=default_basis),
+            )
+        ],
+        1,
+        [],
+        [],
+        [],
+        "bs4-ixbrl-v1",
+    )
+
+
 def extract_document(
     path: Path,
     *,
@@ -296,5 +379,8 @@ def extract_document(
     if suffix == ".pdf":
         return extract_pdf_pages(path, max_pages=max_pages, default_basis=default_basis)
     if suffix in {".html", ".htm"}:
+        head = path.read_bytes()[:8192].lower()
+        if b"ix:nonfraction" in head or b"ix:header" in head or b"ixbrl" in path.name.lower():
+            return extract_ixbrl_pages(path, default_basis=default_basis)
         return extract_html_pages(path, default_basis=default_basis)
     raise ValueError(f"Unsupported file format: {suffix}")

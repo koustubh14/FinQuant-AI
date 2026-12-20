@@ -40,16 +40,44 @@ def _doc(
 def test_company_registry_and_corporate_actions():
     companies = load_companies()
     symbols = {c.nse_symbol for c in companies}
-    assert symbols == {"RELIANCE", "TCS", "INFY", "HDFCBANK", "TATAMOTORS"}
-    tata = get_company("TATAMOTORS")
-    assert tata is not None
-    assert any(
-        e.event_type == "demerger" and e.effective_date == "2025-10-01"
-        for e in tata.corporate_events
-    )
+    assert symbols == {
+        "RELIANCE",
+        "TCS",
+        "INFY",
+        "HDFCBANK",
+        "TATAMOTORS_LEGACY",
+        "TMPV",
+        "TMCV",
+    }
+    legacy = get_company("TATAMOTORS_LEGACY")
+    tmpv = get_company("TMPV")
+    tmcv = get_company("TMCV")
+    assert legacy is not None and legacy.is_active is False and legacy.valid_until == "2025-09-30"
+    assert tmpv is not None and tmpv.predecessor_company_id == legacy.company_id
+    assert tmpv.isin == "INE155A01022" and tmpv.bse_code == "500570"
+    assert tmcv is not None and tmcv.predecessor_company_id == legacy.company_id
+    assert tmcv.isin == "INE1TAE01010" and tmcv.bse_code == "544569"
     hdfc = get_company("HDFCBANK")
     assert hdfc is not None
     assert any(e.event_type == "merger" for e in hdfc.corporate_events)
+
+
+def test_ixbrl_html_extraction(tmp_path):
+    ixbrl = tmp_path / "INTEGRATED_FILING_INDAS_iXBRL_WEB.html"
+    ixbrl.write_text(
+        "<html><body><ix:header><ix:hidden>hidden</ix:hidden></ix:header>"
+        "<p>Consolidated financial results in ₹ crores.</p>"
+        '<ix:nonfraction name="ind-as:RevenueFromOperations" contextref="Q2FY27" unitref="INR">12345.6</ix:nonfraction>'
+        '<ix:nonfraction name="ind-as:ProfitBeforeTax" contextref="Q2FY27" unitref="INR">1456.2</ix:nonfraction>'
+        "</body></html>",
+        encoding="utf-8",
+    )
+    from app.research.extractor import extract_document
+
+    pages, total, empty, ocr, failed, method = extract_document(ixbrl)
+    assert total == 1 and not empty and not ocr and not failed
+    assert method == "bs4-ixbrl-v1"
+    assert pages[0].tables and "RevenueFromOperations" in pages[0].tables[0]["text"]
 
 
 def test_url_validation_sha256_and_html_table_extraction(tmp_path):
@@ -217,7 +245,7 @@ def test_multi_company_filtering_leakage_protection_and_api(tmp_path):
     app.dependency_overrides[research_index] = lambda: idx
     try:
         with TestClient(app) as client:
-            assert client.get("/api/research/companies").json()["count"] == 5
+            assert client.get("/api/research/companies").json()["count"] == 7
             assert client.get("/api/research/companies/UNKNOWN").status_code == 404
             docs_resp = client.get("/api/research/documents?ticker=RELIANCE&limit=10")
             assert docs_resp.status_code == 200 and docs_resp.json()["total"] == 2
