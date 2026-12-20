@@ -9,6 +9,8 @@ dependencies = [
 ]
 [dependency-groups]
 dev = ["pytest>=8.3,<10", "ruff>=0.11,<1"]
+rag = ["chromadb>=1.0,<2", "pypdf>=5.0,<7"]
+eval = ["ragas>=0.2,<1"]
 [tool.pytest.ini_options]
 pythonpath = ["backend"]
 testpaths = ["backend/tests"]

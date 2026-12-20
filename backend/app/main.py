@@ -14,6 +14,8 @@ from app.core.config import settings
 from app.core.exceptions import AnalysisError
 from app.data.market_data import YahooProvider
 from app.forecasting.models import MODELS
+from app.rag.schemas import RAGAskRequest, RAGAskResponse
+from app.rag.service import FinancialRAGService
 from app.schemas.analysis import AnalysisResult, AnalyzeRequest
 from app.services.analysis import analyze
 from app.services.storage import AnalysisStore
@@ -44,6 +46,11 @@ def store():
     if not settings.persistence_enabled:
         return None
     return AnalysisStore(settings.data_dir / "analyses.sqlite3")
+
+
+@lru_cache
+def rag_service():
+    return FinancialRAGService(settings)
 
 
 @app.middleware("http")
@@ -157,3 +164,22 @@ def saved_analysis(analysis_id: UUID, database=Depends(store)):
     if result is None:
         raise AnalysisError("Analysis ID not found.", "not_found", 404)
     return result
+
+
+@app.get("/api/rag/status")
+def rag_status(rag=Depends(rag_service)):
+    return {
+        "configured": bool(settings.gemini_api_key),
+        "embeddings_ready": rag.store.embeddings_ready,
+        "available_tickers": rag.store.available_tickers(),
+        "index_version": rag.store.index_version,
+        "backend": rag.store.backend_name,
+        "embedding_model": rag.store.embedding_model,
+        "generation_model": settings.gemini_model,
+        "chunk_count": len(rag.store.chunks),
+    }
+
+
+@app.post("/api/rag/ask", response_model=RAGAskResponse)
+def ask_rag(request: RAGAskRequest, rag=Depends(rag_service)):
+    return rag.ask(request)

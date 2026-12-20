@@ -33,3 +33,68 @@ export interface Analysis {
   provenance: {source: string; fetched_at: string; cached: boolean; input_sha256: string; duration_seconds: number; versions: Record<string, string>; assumptions: string[]};
   warnings: string[];
 }
+
+export interface RAGCitation {
+  chunk_id: string;
+  ticker: string;
+  document_title: string;
+  document_type: string;
+  fiscal_year: number;
+  filing_date: string;
+  section: string;
+  page: number | null;
+  source_url: string;
+  score: number;
+  verified: boolean;
+}
+
+export interface RAGEvidence {
+  chunk_id: string;
+  section: string;
+  page: number | null;
+  fiscal_year: number;
+  document_type: string;
+  document_title: string;
+  source_url: string;
+  score: number;
+  excerpt: string;
+}
+
+export interface RAGResponse {
+  status: 'answered' | 'insufficient_evidence' | 'no_documents' | 'unconfigured' | 'unavailable';
+  ticker: string;
+  answer: string;
+  model: string | null;
+  citations: RAGCitation[];
+  evidence: RAGEvidence[];
+  source_documents: Array<Record<string, string | number | null>>;
+  retrieval: {
+    backend: string;
+    embedding_model: string;
+    embedding_dimensions: number | null;
+    top_k_requested: number;
+    chunks_retrieved: number;
+    filters_applied: Record<string, string | number>;
+    index_version: string | null;
+    embeddings_ready: boolean;
+    min_score_threshold: number | null;
+  };
+  latency: {
+    embedding_ms: number;
+    retrieval_ms: number;
+    generation_ms: number;
+    total_ms: number;
+  };
+  warnings: string[];
+}
+
+export interface RAGStatus {
+  configured: boolean;
+  embeddings_ready: boolean;
+  available_tickers: string[];
+  index_version: string | null;
+  backend: string;
+  embedding_model: string;
+  generation_model: string;
+  chunk_count: number;
+}

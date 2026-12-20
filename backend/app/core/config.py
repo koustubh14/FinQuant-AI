@@ -10,8 +10,22 @@ ROOT = Path(__file__).resolve().parents[3]
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore", env_ignore_empty=True)
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_embedding_model: str = "gemini-embedding-001"
+    gemini_embedding_dimensions: int = Field(
+        default=768, ge=128, le=3072, validation_alias="GEMINI_EMBEDDING_DIMENSIONS"
+    )
     data_dir: Path = Field(default=ROOT / "data", validation_alias="FINQUANT_DATA_DIR")
+    rag_index_path: Path = Field(
+        default=ROOT / "backend" / "app" / "rag" / "data" / "rag_index.json",
+        validation_alias="FINQUANT_RAG_INDEX_PATH",
+    )
+    rag_chroma_dir: Path = Field(
+        default=ROOT / "data" / "chroma",
+        validation_alias="FINQUANT_RAG_CHROMA_DIR",
+    )
+    rag_top_k_default: int = 5
+    rag_min_score: float = 0.25
     vercel: bool = False
     persistence_enabled: bool = Field(default=True, validation_alias="FINQUANT_PERSISTENCE_ENABLED")
     cors_origins: str = Field(

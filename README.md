@@ -270,6 +270,72 @@ or production monitoring is included. SQLite is for local research, with no
 retention policy yet. See [technical report](docs/TECHNICAL_REPORT.md) and
 [honest scorecard](docs/PROJECT_SCORECARD.md).
 
+## Financial RAG Assistant
+
+A separate, citation-grounded RAG subsystem (`backend/app/rag/`) answers research
+questions over official SEC EDGAR filings without modifying Python quantitative
+calculations or BUY/HOLD/SELL recommendations.
+
+```mermaid
+flowchart LR
+  EDGAR[SEC EDGAR AAPL FY2026 10-K] --> LOAD[HTML / PDF Loader]
+  LOAD --> CHUNK[Section-Aware Chunker]
+  CHUNK --> EMB[Gemini Embeddings<br/>gemini-embedding-001]
+  EMB --> LOCAL[(Local ChromaDB)]
+  EMB --> BUNDLE[Read-Only Bundled JSON Index]
+  Q[User Question + Ticker] --> RET[Metadata-Filtered Cosine Retrieval]
+  BUNDLE --> RET
+  RET --> GEN[Gemini Generation<br/>Strict Grounding + Prompt Guards]
+  GEN --> VER[Citation Verification]
+  VER --> API[POST /api/rag/ask]
+  API --> UI[Ask Financial Research Panel]
+```
+
+### Local vs. Vercel Vector Storage
+
+- **Local ingestion/development:** Supports persistent ChromaDB (`--chroma`, optional dependency group `uv sync --group rag`).
+- **Vercel serverless runtime:** Loads the compact, immutable, read-only `backend/app/rag/data/rag_index.json` bundle (50 chunks from Apple's FY2026 Form 10-K, ~130 KB, explicitly included via `vercel.json` `includeFiles`), embeds queries with Gemini, and runs NumPy cosine similarity without writing to disk.
+
+### Source Filing Bundled
+
+- **Company:** Apple Inc. (`AAPL`, CIK `0000320193`)
+- **Form:** 10-K, Fiscal Year 2026 (period ended `2026-09-26`), filed `2026-11-03`
+- **Accession Number:** `0000320193-26-000026`
+- **SHA-256:** `49964cb56e934a717368590920d40cf5d1c04c0c9ad79da485edf59e48261b51`
+- **URL:** https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm
+- **Chunks bundled:** 50 balanced chunks across Item 1 (Business, 11), Item 1A (Risk Factors, 19), Item 1B (2), Item 7 (MD&A + tables, 15), and Item 7A (Market Risk, 3).
+
+### RAG API Endpoints
+
+- `GET /api/rag/status` — reports configuration readiness, indexed tickers, chunk count, and model names (no secrets exposed).
+- `POST /api/rag/ask` — accepts `{ ticker, question, fiscal_year?, document_type?, top_k }`, enforces strict ticker isolation, verifies every returned citation against retrieved chunks, and returns `{ status, ticker, answer, model, citations, evidence, source_documents, retrieval, latency, warnings }`.
+
+### Required Server-Side Environment Variables
+
+- `GEMINI_API_KEY` — Gemini Developer API key (never committed or exposed to frontend).
+- `GEMINI_MODEL` — defaults to `gemini-3.5-flash-lite` (override if needed).
+- `GEMINI_EMBEDDING_MODEL` — defaults to `gemini-embedding-001`.
+- `GEMINI_EMBEDDING_DIMENSIONS` — defaults to `768`.
+
+### Ingestion & Evaluation Commands
+
+```powershell
+# Re-ingest and generate real Gemini embeddings (requires GEMINI_API_KEY)
+uv run python backend/scripts/ingest_filing.py --input data/filings/aapl-20260926.htm --ticker AAPL --company "Apple Inc." --cik 0000320193 --fiscal-year 2026 --filing-date 2026-11-03 --period-end 2026-09-26 --accession-number 0000320193-26-000026 --source-url "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm" --document-title "Apple Inc. Form 10-K (FY2026)" --max-chunks 50 --embed
+
+# Run reproducible retrieval evaluation (24-item golden set)
+uv run python backend/scripts/evaluate_rag.py
+```
+
+### Evaluation Status
+
+`backend/evaluations/rag_golden_set.jsonl` contains **24 human-verifiable examples** referencing real chunk IDs from Apple's FY2026 10-K (business model, risk factors, supply chain, financial tables, management commentary, market risk, insufficient evidence, cross-company MSFT/NVDA isolation, and prompt-injection cases).
+
+- **Current environment status:** `GEMINI_API_KEY` is not configured, so the bundled index currently ships with **chunks only (`embeddings_present: false`)**.
+- **Retrieval metrics (`Precision@5`, `Recall@5`, `Hit Rate@5`, `MRR@5`, `nDCG@5`):** Not yet measured (reported honestly as `null` in `rag_eval_report.json` until embeddings are generated with `GEMINI_API_KEY`).
+- **RAGAS LLM-as-judge evaluation:** Integrated as an optional dependency group (`uv sync --group eval`) and intentionally excluded from CI and Vercel runtime.
+- **Cross-company/unconfigured smoke run:** `api_errors: 0`, `abstention_accuracy: 1.0` on unindexed tickers in the evaluation run.
+
 ## Disclaimer
 
 Research and education only. Results are uncertain, provider data is unaudited,
