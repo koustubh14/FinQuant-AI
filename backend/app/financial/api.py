@@ -1,10 +1,13 @@
 """Typed FastAPI router for Phase 2 Financial Intelligence & Deterministic Claim Verification."""
 
+import hmac
+import os
 from functools import lru_cache
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 
+from app.core.config import settings
 from app.financial.claims import verify_claim
 from app.financial.formulas import (
     BANKING_ONLY_FORMULAS,
@@ -420,6 +423,44 @@ def verify_financial_claim(
 # --- Phase 2.1: Human Fact Review & Immutable Audit Trail ---
 
 
+def _configured_review_key() -> str:
+    return (os.getenv("FINQUANT_REVIEW_API_KEY") or "").strip()
+
+
+def review_auth_mode() -> Literal["disabled", "token_protected", "development_unauthenticated"]:
+    """Single source of truth for human fact-review write authentication mode."""
+    if _configured_review_key():
+        return "token_protected"
+    if settings.vercel or os.getenv("VERCEL"):
+        return "disabled"
+    return "development_unauthenticated"
+
+
+def review_auth_notice(mode: str) -> str:
+    if mode == "disabled":
+        return (
+            "Human review submissions are disabled on this deployment. "
+            "Review data is available in read-only mode."
+        )
+    if mode == "token_protected":
+        return (
+            "Human review submissions require an authorized API client. "
+            "The browser interface is read-only."
+        )
+    return (
+        "Restricted development functionality: unauthenticated review submissions "
+        "are enabled for local development only."
+    )
+
+
+def review_write_enabled(mode: str) -> bool:
+    return mode == "development_unauthenticated"
+
+
+def _review_auth_mode() -> str:
+    return review_auth_mode()
+
+
 @router.get("/financial/review/queue")
 def get_review_queue(
     ticker: str | None = None,
@@ -443,6 +484,7 @@ def get_review_queue(
                 "table_or_section": f.table_title or f.source_section,
             }
         )
+    auth_mode = review_auth_mode()
     return {
         "total": len(facts),
         "returned": len(items),
@@ -453,6 +495,9 @@ def get_review_queue(
             if f.review_status
             in {"human_rejected", "flagged_ambiguous_unit", "flagged_incorrect_period"}
         ),
+        "auth_mode": auth_mode,
+        "auth_notice": review_auth_notice(auth_mode),
+        "write_enabled": review_write_enabled(auth_mode),
         "items": items,
     }
 
@@ -461,9 +506,29 @@ def get_review_queue(
 def submit_fact_review(
     fact_id: str,
     req: FactReviewRequest,
+    response: Response,
+    x_review_key: str | None = Header(default=None, alias="X-Review-Key"),
     store: FinancialFactStore = Depends(get_fact_store),
 ):
     """Record an immutable human review decision WITHOUT overwriting raw extracted data."""
+    mode = review_auth_mode()
+    if mode == "disabled":
+        raise HTTPException(
+            status_code=503,
+            detail=review_auth_notice(mode),
+            headers={"X-FinQuant-Review-Mode": "disabled"},
+        )
+    if mode == "token_protected":
+        expected_key = _configured_review_key()
+        if not x_review_key or not hmac.compare_digest(x_review_key, expected_key):
+            raise HTTPException(
+                status_code=401,
+                detail="Unauthorized review submission: valid X-Review-Key header required.",
+                headers={"X-FinQuant-Review-Mode": "token-protected"},
+            )
+        response.headers["X-FinQuant-Review-Mode"] = "token-protected"
+    else:
+        response.headers["X-FinQuant-Review-Mode"] = "development-unauthenticated"
     if req.action == "correct_value" and not req.corrected_raw_value:
         raise HTTPException(status_code=400, detail="correct_value requires corrected_raw_value.")
     if req.action == "correct_metric" and not req.corrected_metric:

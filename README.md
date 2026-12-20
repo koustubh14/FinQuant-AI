@@ -603,6 +603,60 @@ All existing Phase 1–3 endpoints and `BUY/HOLD/SELL` logic remain untouched.
 - **Bootstrap Block-Length Sensitivity (`block ∈ {5, 10, 20}`):** Portfolio vol 95% CIs remain stable (`[0.1423, 0.1611]`, `[0.1422, 0.1609]`, `[0.1404, 0.1618]`).
 - **Expanded Historical Stress Windows (`stress.py`):** Records `cumulative_loss`, `worst_session_loss`, and `recovery_sessions` (e.g., worst 60-session window `2026-01-01..2026-03-30`: `-19.87%`, worst day `-3.17%`, not yet recovered).
 
+## Phase 5: Unified Research & Decision Intelligence Platform
+
+Unifies Phases 1–4.1 behind one shared **`ResearchContext`** contract, one central
+company workspace, and a **deterministic 8-section Research Report Assembler**
+(`backend/app/platform/`, **`llm_used = false`**, **₹0 recurring runtime cost**).
+
+### Unified Architecture
+
+- **`ResearchContext` (`backend/app/platform/schemas.py`):** Common immutable identifier contract (`research_id`, `company_id`, `legal_issuer`, `ticker`, `exchange`, `isin`, `research_as_of_date`, `data_retrieved_at`, `reporting_period`, `selected_document_ids`, `source_manifest_version`, `financial_fact_snapshot_version`, `forecast_run_ids`, `risk_analysis_ids`, `configuration_version`).
+- **Explicit Capability States:** `AVAILABLE`, `PARTIALLY_AVAILABLE`, `MISSING_DATA`, `INACCESSIBLE`, `STALE`, `NOT_APPLICABLE`.
+- **8-Section Deterministic Report (`report_engine.py`):**
+  1. Company Profile & Corporate-Action Lineage (`TATAMOTORS_LEGACY` / `TMPV` / `TMCV` preserved)
+  2. Data Coverage & Source Freshness (accounting origins `domestic_indian_statutory` vs. `sec_form_20f`)
+  3. Financial Evidence & Claim Verification (citations + 6 deterministic verdicts)
+  4. Fundamental Analysis (exact `Decimal` metrics; banking-safe separation)
+  5. Forecast Integrity & Out-of-Sample Validation (latest run or Phase 3.1 snapshot)
+  6. Statistical Risk, Drawdowns & Backtesting (latest snapshot + Phase 4.1 rebalancing/backtest reference)
+  7. Missing Evidence, Data Gaps & Analytical Limitations
+  8. Provenance & Reproducibility Audit Trail (SHA-256 report digest)
+- **Immutable Report Store & APIs (`store.py`, `api.py`):** `data/research_reports.sqlite3` (gitignored); endpoints:
+  - `GET /api/platform/status` · `GET /api/platform/companies` · `GET /api/platform/companies/{ticker}/overview`
+  - `POST /api/platform/reports/generate` · `GET /api/platform/reports` · `GET /api/platform/reports/{research_id}` · `GET /api/platform/reports/{research_id}/markdown`
+- **Frontend (`UnifiedResearchWorkspace.tsx`):** Single company overview with explicit capability badges, cross-module jump links, live 8-section report generation, and one-click **Markdown** / **JSON** export.
+- **Coding Model vs. Runtime:** An AI coding assistant assisted during software development; at runtime, FinQuant-AI executes **zero LLM/API calls** with **₹0 recurring cost**.
+
+## Phase 5.1: End-to-End Integration, Report Validation & Product Readiness
+
+Hardens cross-module integration, reproducibility, provenance tagging, exports, security, and local-vs-serverless transparency (`feat/phase-5-1-product-readiness`, **zero LLM**, **₹0 recurring cost**).
+
+### Key Hardening Upgrades
+
+- **Canonical Report Reproducibility (`report_engine.py`, `store.py`):** Separates deterministic `content_sha256` (excludes volatile `research_id` and timestamps) from envelope `report_sha256`, hashes active financial facts directly (`financial_fact_content_sha256`), records `formula_versions` + `report_template_version` (`unified-dossier-v2`), enforces append-only SQLite immutability (`INSERT` rejects overwrites), and exposes `GET /api/platform/reports/{research_id}/reproducibility`.
+- **Typed Numeric Claim Tagging (`schemas.py`):** Every numeric claim in report Sections 3–6 is tagged as `SOURCE_FACT`, `NORMALIZED_FACT`, `CALCULATED_METRIC`, `MODEL_ESTIMATE`, `USER_ASSUMPTION`, or `HYPOTHETICAL_SCENARIO` with unit, currency, period, legal issuer, basis, standard, source document/page, and `formula_id`.
+- **Portfolio Risk & Forecast Linkage:** Wires `RiskAuditStore` (`list_by_symbol` / `get`) and `ForecastAuditStore` (`get`) into `assemble_research_report()`, allowing explicit attachment of immutable `forecast_run_ids` and multi-asset `risk_analysis_ids` (marking missing IDs honestly as `unavailable`).
+- **7-Indicator Coverage Dashboard (`GET /api/platform/dashboard/summary`):** Separately reports `official_filings`, `financial_statements`, `banking_metrics`, `historical_prices`, `forecast_validation`, `risk_analysis`, and `human_reviewed_facts` for all 7 issuers with `overall_quality_score = null` (never fabricated; market prices never imply filing coverage).
+- **Safe Complete Exports:** Untruncated **Markdown** (`/markdown`), **JSON** (`/{research_id}`), formula-injection-neutralized **CSV** (`/csv`), and XSS-escaped print-friendly **HTML/PDF** (`/html`).
+- **Human-Review Authorization Modes:** `POST /api/financial/facts/{fact_id}/review` and `GET /api/financial/review/queue` enforce three consistent modes (also reported by `/api/platform/runtime-capabilities` and `/api/platform/status`):
+  - `development_unauthenticated` (local dev, no `FINQUANT_REVIEW_API_KEY`): `write_enabled=true`
+  - `token_protected` (any env with `FINQUANT_REVIEW_API_KEY`): requires `X-Review-Key` via constant-time comparison (`401` otherwise); browser UI remains read-only (`write_enabled=false`)
+  - `disabled` (Vercel deployment without `FINQUANT_REVIEW_API_KEY`): rejects POST submissions with `503` and keeps the queue read-only (`write_enabled=false`)
+
+### Local vs. Serverless (Vercel) Capability Matrix
+
+| Capability | Local Python Runtime | Vercel Serverless (`VERCEL=1`) |
+| --- | --- | --- |
+| Core quant engine (`/api/analyze`, `BUY/HOLD/SELL`) | Available | Available (ephemeral `/tmp` cache) |
+| Bundled Apple RAG (`app/rag/data/**`) | Available | Available (`vercel.json` `includeFiles`) |
+| SQLite persistence (`analyses`, `facts`, `forecast`, `risk`, `reports`) | Available (writable disk) | **Disabled** (`persistence_enabled=false`) |
+| Dense retrieval / reranking (`faiss-cpu`, `sentence-transformers`) | Available (optional `dense` group) | **Not bundled** in core deps |
+| PDF ingestion (`pypdf`) | Available (optional `pdf` group) | **Not bundled** in core deps |
+| India filings, FAISS index & eval snapshots | Available locally | **Not included** in current `vercel.json` `includeFiles` |
+
+Live runtime audit is exposed at `GET /api/platform/runtime-capabilities`.
+
 ## Disclaimer
 
 Research and education only. Results are uncertain, provider data is unaudited,

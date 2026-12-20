@@ -18,6 +18,7 @@ import type {
   FinancialMetricsResponse,
   FinancialStatementResponse,
   FinancialStatementType,
+  ReviewAuthMode,
 } from '../types'
 import { safeUrl } from '../utils'
 
@@ -72,6 +73,11 @@ export function FinancialIntelligenceWorkspace() {
   const [claimResult, setClaimResult] = useState<ClaimVerifyResponse | null>(null)
 
   const [reviewQueue, setReviewQueue] = useState<FactReviewQueueItem[]>([])
+  const [reviewAuthMode, setReviewAuthMode] = useState<ReviewAuthMode>('disabled')
+  const [reviewAuthNotice, setReviewAuthNotice] = useState(
+    'Human review permissions are loading. Review data is shown in read-only mode.',
+  )
+  const [reviewWriteEnabled, setReviewWriteEnabled] = useState(false)
   const [reviewerId, setReviewerId] = useState('analyst-1')
   const [reviewReason, setReviewReason] = useState('Checked against official filing table')
   const [reviewCorrection, setReviewCorrection] = useState('')
@@ -97,9 +103,15 @@ export function FinancialIntelligenceWorkspace() {
         setMetrics(met)
         setFacts(fct.facts)
         setReviewQueue(rev.items)
+        setReviewAuthMode(rev.auth_mode)
+        setReviewAuthNotice(rev.auth_notice)
+        setReviewWriteEnabled(Boolean(rev.write_enabled))
       })
       .catch((e) => {
-        if (active) setError(e instanceof Error ? e.message : 'Unable to load financial intelligence data.')
+        if (active) {
+          setReviewWriteEnabled(false)
+          setError(e instanceof Error ? e.message : 'Unable to load financial intelligence data.')
+        }
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -132,7 +144,9 @@ export function FinancialIntelligenceWorkspace() {
   }
 
   async function handleReview(fact: FactReviewQueueItem, action: FactReviewAction) {
+    if (!reviewWriteEnabled) return
     setReviewMessage('')
+    setError('')
     try {
       const payload: {
         action: FactReviewAction
@@ -155,8 +169,12 @@ export function FinancialIntelligenceWorkspace() {
       )
       const [rev, cov] = await Promise.all([getFactReviewQueue(ticker), getFinancialCoverage(ticker)])
       setReviewQueue(rev.items)
+      setReviewAuthMode(rev.auth_mode)
+      setReviewAuthNotice(rev.auth_notice)
+      setReviewWriteEnabled(Boolean(rev.write_enabled))
       setCoverage(cov)
     } catch (err) {
+      setReviewMessage('')
       setError(err instanceof Error ? err.message : 'Unable to record review.')
     }
   }
@@ -542,6 +560,24 @@ export function FinancialIntelligenceWorkspace() {
             Human reviews append to an <strong>immutable SQLite audit log</strong>. Original extracted values are{' '}
             <strong>never overwritten</strong>.
           </p>
+          <div
+            role="status"
+            data-testid="review-auth-notice"
+            className="small"
+            style={{
+              padding: '0.6rem 0.8rem',
+              borderRadius: 6,
+              marginBottom: '0.75rem',
+              border: `1px solid ${reviewWriteEnabled ? '#e37400' : '#d0d7de'}`,
+              background: reviewWriteEnabled ? '#fff8e1' : '#f6f8fa',
+              color: reviewWriteEnabled ? '#7a4900' : '#24292f',
+            }}
+          >
+            <strong>
+              {reviewWriteEnabled ? 'Local development write access' : 'Read-only mode'} ({reviewAuthMode}):
+            </strong>{' '}
+            {reviewAuthNotice}
+          </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
             <input
               type="text"
@@ -549,6 +585,7 @@ export function FinancialIntelligenceWorkspace() {
               onChange={(e) => setReviewerId(e.target.value)}
               placeholder="Reviewer ID"
               aria-label="Reviewer ID"
+              disabled={!reviewWriteEnabled}
             />
             <input
               type="text"
@@ -557,6 +594,7 @@ export function FinancialIntelligenceWorkspace() {
               placeholder="Verification note / reason"
               style={{ flex: 1, minWidth: 200 }}
               aria-label="Review reason"
+              disabled={!reviewWriteEnabled}
             />
             <input
               type="text"
@@ -564,6 +602,7 @@ export function FinancialIntelligenceWorkspace() {
               onChange={(e) => setReviewCorrection(e.target.value)}
               placeholder="Correction (for value/metric)"
               aria-label="Correction input"
+              disabled={!reviewWriteEnabled}
             />
           </div>
           {reviewMessage ? (
@@ -607,22 +646,52 @@ export function FinancialIntelligenceWorkspace() {
                     </pre>
                   ) : null}
                   <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginTop: '0.45rem' }}>
-                    <button type="button" className="tag" onClick={() => void handleReview(f, 'confirm')}>
+                    <button
+                      type="button"
+                      className="tag"
+                      disabled={!reviewWriteEnabled}
+                      onClick={() => void handleReview(f, 'confirm')}
+                    >
                       Confirm
                     </button>
-                    <button type="button" className="ghost-button small" onClick={() => void handleReview(f, 'reject')}>
+                    <button
+                      type="button"
+                      className="ghost-button small"
+                      disabled={!reviewWriteEnabled}
+                      onClick={() => void handleReview(f, 'reject')}
+                    >
                       Reject
                     </button>
-                    <button type="button" className="ghost-button small" onClick={() => void handleReview(f, 'correct_value')}>
+                    <button
+                      type="button"
+                      className="ghost-button small"
+                      disabled={!reviewWriteEnabled}
+                      onClick={() => void handleReview(f, 'correct_value')}
+                    >
                       Correct value
                     </button>
-                    <button type="button" className="ghost-button small" onClick={() => void handleReview(f, 'correct_metric')}>
+                    <button
+                      type="button"
+                      className="ghost-button small"
+                      disabled={!reviewWriteEnabled}
+                      onClick={() => void handleReview(f, 'correct_metric')}
+                    >
                       Correct metric
                     </button>
-                    <button type="button" className="ghost-button small" onClick={() => void handleReview(f, 'flag_ambiguous_unit')}>
+                    <button
+                      type="button"
+                      className="ghost-button small"
+                      disabled={!reviewWriteEnabled}
+                      onClick={() => void handleReview(f, 'flag_ambiguous_unit')}
+                    >
                       Flag unit
                     </button>
-                    <button type="button" className="ghost-button small" onClick={() => void handleReview(f, 'flag_incorrect_period')}>
+                    <button
+                      type="button"
+                      className="ghost-button small"
+                      disabled={!reviewWriteEnabled}
+                      onClick={() => void handleReview(f, 'flag_incorrect_period')}
+                    >
                       Flag period
                     </button>
                   </div>

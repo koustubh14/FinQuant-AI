@@ -76,3 +76,39 @@ class RiskAuditStore:
             "created_at": row[4],
             "result": json.loads(row[5]),
         }
+
+    def list_by_symbol(
+        self,
+        symbol: str | None = None,
+        kind: str | None = None,
+        limit: int = 20,
+    ) -> list[dict]:
+        if self.path is None or not self.path.exists():
+            return []
+        clauses: list[str] = []
+        params: list[object] = []
+        if kind:
+            clauses.append("kind = ?")
+            params.append(kind)
+        if symbol:
+            sym_up = symbol.strip().upper()
+            clauses.append("(',' || UPPER(symbols) || ',') LIKE ?")
+            params.append(f"%,{sym_up},%")
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        with self._connect() as db:
+            rows = db.execute(
+                f"SELECT analysis_id, kind, symbols, data_sha256, created_at, payload "
+                f"FROM risk_analyses {where} ORDER BY created_at DESC LIMIT ?",
+                (*params, limit),
+            ).fetchall()
+        return [
+            {
+                "analysis_id": r[0],
+                "kind": r[1],
+                "symbols": r[2].split(","),
+                "data_sha256": r[3],
+                "created_at": r[4],
+                "result": json.loads(r[5]),
+            }
+            for r in rows
+        ]

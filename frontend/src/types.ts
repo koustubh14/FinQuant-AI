@@ -329,6 +329,19 @@ export interface FinancialFact {
   last_reviewed_at?: string | null;
 }
 
+export type ReviewAuthMode = 'disabled' | 'token_protected' | 'development_unauthenticated';
+
+export interface FactReviewQueueResponse {
+  total: number;
+  returned: number;
+  human_verified_count: number;
+  flagged_count: number;
+  auth_mode: ReviewAuthMode;
+  auth_notice: string;
+  write_enabled: boolean;
+  items: FactReviewQueueItem[];
+}
+
 export interface FactReviewQueueItem extends FinancialFact {
   accounting_origin: string;
   supporting_passage: string | null;
@@ -713,6 +726,175 @@ export interface VaRBacktestResult {
   es_interpretation?: string;
   es_note: string;
   low_power_warning: string | null;
+}
+
+// --- Phase 5: Unified Research & Decision Intelligence Platform ---
+
+export type CapabilityState =
+  | 'AVAILABLE'
+  | 'PARTIALLY_AVAILABLE'
+  | 'MISSING_DATA'
+  | 'INACCESSIBLE'
+  | 'STALE'
+  | 'NOT_APPLICABLE';
+
+export type NumericClaimTag =
+  | 'SOURCE_FACT'
+  | 'NORMALIZED_FACT'
+  | 'CALCULATED_METRIC'
+  | 'MODEL_ESTIMATE'
+  | 'USER_ASSUMPTION'
+  | 'HYPOTHETICAL_SCENARIO';
+
+export interface NumericClaim {
+  claim_id: string;
+  tag: NumericClaimTag;
+  label: string;
+  value: string;
+  unit: string;
+  currency: string | null;
+  reporting_period: string | null;
+  legal_issuer: string;
+  basis: string | null;
+  accounting_standard: string | null;
+  source_document_id: string | null;
+  source_page: number | null;
+  source_chunk_id: string | null;
+  formula_id: string | null;
+  notes: string | null;
+}
+
+export interface ResearchContext {
+  research_id: string;
+  company_id: string;
+  legal_issuer: string;
+  ticker: string;
+  exchange: string;
+  isin: string | null;
+  research_as_of_date: string;
+  data_retrieved_at: string;
+  reporting_period: string;
+  selected_document_ids: string[];
+  source_manifest_version: string;
+  financial_fact_snapshot_version: string;
+  financial_fact_content_sha256?: string | null;
+  forecast_run_ids: string[];
+  risk_analysis_ids: string[];
+  formula_versions?: Record<string, string>;
+  report_template_version?: string;
+  upstream_snapshot_status?: Record<string, string>;
+  configuration_version: string;
+}
+
+export interface CoverageIndicators {
+  official_filings: CapabilityState;
+  financial_statements: CapabilityState;
+  banking_metrics: CapabilityState;
+  historical_prices: CapabilityState;
+  forecast_validation: CapabilityState;
+  risk_analysis: CapabilityState;
+  human_reviewed_facts: CapabilityState;
+}
+
+export interface DashboardCompanySummary {
+  company_id: string;
+  legal_issuer: string;
+  ticker: string;
+  sector: string;
+  is_banking_issuer: boolean;
+  is_active: boolean;
+  predecessor_company_id: string | null;
+  filings_extracted: number;
+  filings_registered: number;
+  filings_inaccessible: number;
+  facts_extracted: number;
+  human_verified_facts: number;
+  accounting_standards: string[];
+  accounting_origins: string[];
+  indicators: CoverageIndicators;
+  overall_quality_score: number | null;
+  quality_score_reason: string;
+  missing_data_notices: string[];
+}
+
+export interface DashboardSummaryResponse {
+  phase: string;
+  generated_at: string;
+  company_count: number;
+  companies: DashboardCompanySummary[];
+  overall_quality_score_policy: string;
+  llm_used: boolean;
+  zero_cost_compliant: boolean;
+}
+
+export interface RuntimeCapabilities {
+  runtime_environment: string;
+  persistence_enabled: boolean;
+  review_auth_mode: string;
+  packages_available: Record<string, boolean>;
+  artifacts_present: Record<string, boolean>;
+  vercel_include_files: string | null;
+  serverless_limitations: string[];
+}
+
+export interface PersistedReportSummary {
+  research_id: string;
+  ticker: string;
+  company_id: string;
+  reporting_period: string;
+  report_sha256: string;
+  overall_completeness: CapabilityState;
+  generated_at: string;
+}
+
+export interface CompanyOverviewResponse {
+  context: ResearchContext;
+  sector: string;
+  industry: string;
+  bse_code: string | null;
+  is_active: boolean;
+  predecessor_company_id: string | null;
+  valid_from: string | null;
+  valid_until: string | null;
+  corporate_events: Array<Record<string, unknown>>;
+  identity_note: string | null;
+  available_filings_count: number;
+  total_manifest_filings: number;
+  latest_reporting_period: string | null;
+  last_successful_ingestion: string | null;
+  capabilities: Array<{
+    module: string;
+    state: CapabilityState;
+    summary: string;
+    coverage_detail: Record<string, unknown>;
+  }>;
+  missing_data_notices: string[];
+  llm_used: boolean;
+}
+
+export interface UnifiedResearchReport {
+  research_id: string;
+  report_sha256: string;
+  content_sha256?: string;
+  reproducibility_status?: 'SNAPSHOT_VERIFIED' | 'PARTIALLY_REPRODUCIBLE' | 'UNAVAILABLE';
+  context: ResearchContext;
+  executive_summary: string;
+  overall_completeness: CapabilityState;
+  sections: Array<{
+    number: number;
+    key: string;
+    title: string;
+    status: CapabilityState;
+    data: Record<string, unknown>;
+    warnings: string[];
+    numeric_claims?: NumericClaim[];
+    upstream_snapshot_ids?: string[];
+  }>;
+  all_numeric_claims?: NumericClaim[];
+  markdown: string;
+  disclaimer: string;
+  llm_used: boolean;
+  generated_at: string;
 }
 
 export interface RebalanceComparisonItem {

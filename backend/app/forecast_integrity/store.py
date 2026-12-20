@@ -91,6 +91,16 @@ class ForecastAuditStore:
             for r in rows
         ]
 
+    def get(self, run_id: str) -> ForecastValidationResponse | None:
+        if self.path is None or not self.path.exists():
+            return None
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT payload FROM forecast_runs WHERE run_id = ?",
+                (run_id,),
+            ).fetchone()
+        return ForecastValidationResponse.model_validate_json(row[0]) if row else None
+
     def latest(self, ticker: str) -> ForecastValidationResponse | None:
         if self.path is None or not self.path.exists():
             return None

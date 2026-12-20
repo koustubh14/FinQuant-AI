@@ -6,9 +6,10 @@ import { ForecastIntegrityWorkspace } from './components/ForecastIntegrityWorksp
 import { IndiaResearchWorkspace } from './components/IndiaResearchWorkspace'
 import { ResearchAssistant } from './components/ResearchAssistant'
 import { RiskIntelligenceWorkspace } from './components/RiskIntelligenceWorkspace'
+import { UnifiedResearchWorkspace } from './components/UnifiedResearchWorkspace'
 import { analyze, loadAnalysis } from './services/api'
 import type { Analysis } from './types'
-const nav = [['overview','Overview'],['risk','Risk analytics'],['statistics','Statistics'],['forecast','Forecast research'],['recommendation','Decision evidence'],['news','News & context'],['analyst','AI interpretation'],['financial-intelligence','Financial Intelligence'],['forecast-integrity','Forecast Integrity'],['risk-intelligence','Risk Intelligence'],['india-research','India Research'],['research-assistant','AAPL 10-K Q&A'],['methodology','Methodology']]
+const nav = [['overview','Overview'],['risk','Risk analytics'],['statistics','Statistics'],['forecast','Forecast research'],['recommendation','Decision evidence'],['news','News & context'],['analyst','AI interpretation'],['unified-platform','Unified Platform'],['financial-intelligence','Financial Intelligence'],['forecast-integrity','Forecast Integrity'],['risk-intelligence','Risk Intelligence'],['india-research','India Research'],['research-assistant','AAPL 10-K Q&A'],['methodology','Methodology']]
 export default function App() {
   const [symbol,setSymbol] = useState('AAPL'), [period,setPeriod] = useState('2y')
   const [horizon,setHorizon] = useState(30), [ai,setAi] = useState(false), [rf,setRf] = useState(0)
@@ -51,6 +52,7 @@ export default function App() {
         <p>Analyze an equity through its returns, tail risk and forecast evidence. Inspect the data, compare the baselines and trace the decision.</p>
         <div className="empty-columns"><div><span>01</span><h3>Measure the risk</h3><p>Return distributions, drawdowns and expected shortfall.</p></div><div><span>02</span><h3>Test the forecast</h3><p>Chronological validation and an honest naive baseline.</p></div><div><span>03</span><h3>Inspect the reasoning</h3><p>Python-owned decisions with optional AI interpretation.</p></div></div>
         <p className="small muted">Start with AAPL, RELIANCE.NS or a company name. Core analysis needs no LLM key.</p></section> : null}
+      <UnifiedResearchWorkspace />
       <FinancialIntelligenceWorkspace />
       <ForecastIntegrityWorkspace />
       <RiskIntelligenceWorkspace />
