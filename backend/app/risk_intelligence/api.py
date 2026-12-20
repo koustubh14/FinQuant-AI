@@ -4,6 +4,7 @@ from functools import lru_cache
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from app.core.config import is_vercel_runtime
 from app.core.exceptions import AnalysisError
 from app.data.market_data import YahooProvider
 from app.forecast_integrity.calendar import CALENDAR_VERSION
@@ -32,7 +33,7 @@ router = APIRouter(prefix="/api/risk", tags=["risk-intelligence"])
 
 @lru_cache
 def get_risk_store() -> RiskAuditStore:
-    return RiskAuditStore(DEFAULT_RISK_DB)
+    return RiskAuditStore(None if is_vercel_runtime() else DEFAULT_RISK_DB)
 
 
 @lru_cache

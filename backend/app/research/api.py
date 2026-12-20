@@ -5,7 +5,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from app.core.config import ROOT
+from app.core.config import ROOT, is_vercel_runtime
 from app.research.index import IndiaResearchIndex
 from app.research.registry import get_company, load_companies
 from app.research.schemas import ResearchSearchRequest, ResearchSearchResponse
@@ -15,7 +15,7 @@ router = APIRouter(prefix="/api/research", tags=["India Financial Research"])
 
 @lru_cache
 def research_index() -> IndiaResearchIndex:
-    faiss_dir: Path | None = ROOT / "data" / "india_faiss_index"
+    faiss_dir: Path | None = None if is_vercel_runtime() else ROOT / "data" / "india_faiss_index"
     return IndiaResearchIndex(faiss_dir=faiss_dir)
 
 

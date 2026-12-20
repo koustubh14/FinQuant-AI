@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from tempfile import gettempdir
 from typing import Literal
@@ -83,3 +84,8 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+def is_vercel_runtime() -> bool:
+    """Single source of truth for detecting Vercel serverless execution."""
+    return bool(settings.vercel or os.getenv("VERCEL"))
