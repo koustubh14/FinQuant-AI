@@ -538,6 +538,71 @@ frameworks). Existing `/api/analyze`, `BUY/HOLD/SELL` logic, `/api/rag/*`,
 uv run python backend/scripts/evaluate_phase3.py
 ```
 
+### Phase 3.1: 5-Year Calibration, Corporate-Action Isolation & Official NSE Calendar
+
+- **Official Offline NSE Calendar (`calendar.py`, `nse-cal-2024-2027-v1`):** Replaces `pd.bdate_range` with published 2024–2026 weekday holidays (plus projected 2027 dates and verified special sessions like `2026-11-08` Muhurat Trading). Zero runtime network calls.
+- **Corporate-Action Entity Isolation (`corporate_actions.py`):** Verified from Yahoo Finance `TMPV.NS` data that `2025-10-13` (`₹660.75`) → `2025-10-14` (`₹395.45`) contains a **`-40.15%` ex-demerger cliff**.
+  - `TMPV` strictly excludes **`944`** pre-demerger sessions (`< 2025-10-14`, retains `292` clean post-demerger sessions).
+  - `TATAMOTORS_LEGACY` strictly excludes **`292`** post-demerger sessions (`> 2025-10-13`, retains `944` clean combined sessions).
+  - `TMCV` retains `273` verified post-listing sessions (`>= 2025-11-12`).
+- **Prediction Interval Calibration Comparison (`calibration.py`):** Leak-free rolling comparison of `residual_sqrt_h`, `empirical_quantile`, and finite-sample `split_conformal` with **Wilson 95% coverage confidence intervals**. On `RELIANCE`, `HDFCBANK`, `INFY`, and `TCS` (`5y`, `1,236` obs, `120` origins, `h=5`), `residual_sqrt_h` achieved `93.3%`–`95.0%` empirical 95% coverage (lowest `IS95`); `split_conformal` achieved `91.4%`–`95.2%` and beat `empirical_quantile` (`87.6%`–`90.5%`) across all four stocks.
+- **Hardened DM Test (`diagnostics.py`):** Adds **95% HAC improvement confidence intervals** and enforces **`n >= 20`** before allowing `OUTPERFORMS_BASELINE`.
+- **Live 5-Year NSE Benchmark (`backend/evaluations/reports/phase3_1_eval_report.json`, `42` runs in `137.4s`):**
+  - Across **all 5 established histories** (`RELIANCE`, `HDFCBANK`, `INFY`, `TCS`, `TATAMOTORS_LEGACY` — `944`–`1,236` obs, `120` origins each):
+    - Adjusted price (`h=1, 5, 20, 60`): **`20/20` → `NO_DEMONSTRATED_EDGE`**.
+    - Log return (`h=5`): **`5/5` → `NO_DEMONSTRATED_EDGE`**.
+    - Volatility (`h=5`): **`5/5` → `OUTPERFORMS_BASELINE`** (`naive_random_walk`, `ewma_vol`, `ar_bic` — classic volatility clustering).
+  - Short post-demerger windows (`TMPV` `292` obs / `h=60` = `87` origins; `TMCV` `273` obs / `h=60` = `78` origins) emit explicit `sample_size_warning` flags (`< 100` origins).
+
+## Phase 4: Statistical Risk & Portfolio Intelligence
+
+Built as a separate, CPU-only, **₹0 recurring-cost** subsystem under
+`backend/app/risk_intelligence/` (zero extra dependencies, zero LLM calls).
+All existing Phase 1–3 endpoints and `BUY/HOLD/SELL` logic remain untouched.
+
+### Capabilities
+
+- **Return & Data Foundation (`returns.py`):** Explicit `simple`, `log`, and `price` returns; reuses Phase 3.1 corporate-action isolation (`TMPV >= 2025-10-14`, `TMCV >= 2025-11-12`, `TATAMOTORS_LEGACY <= 2025-10-13`) and offline NSE calendar (`nse-cal-2024-2027-v1`). Never forward-fills large gaps.
+- **Individual Asset Risk (`asset_risk.py`):** Daily/annualized/rolling (`20`/`60`/`252`)/EWMA volatility; downside & semi-deviation, max/current/avg drawdown, durations & recovery; **positive-loss VaR** (Historical, Gaussian, MLE Student-`t`, EWMA) at `95%`/`99%` across `1`, `5`, and `20` sessions (exact aggregated multi-session returns; $\sqrt{t}$ shown separately as approximation); true conditional **Historical CVaR / Expected Shortfall**; skewness, excess kurtosis, extreme-loss frequency; risk-adjusted ratios (Sharpe/Sortino return `null` when no `annual_risk_free_rate` is supplied — never fabricated); moving-block bootstrap 95% CIs.
+- **Portfolio Risk & Attribution (`portfolio.py`):** Long-only validation (explicit opt-in for short/leverage), cash exposure, complete-case return alignment, sample & **Ledoit-Wolf shrinkage** covariance (`sklearn.covariance.LedoitWolf`), exact Euler volatility decomposition ($\sum CCR_i = \sqrt{w^\top \Sigma w}$), Top-1/Top-5/HHI/effective-N concentration, sector/industry/asset-class exposures.
+- **Stress Testing (`stress.py`):** Worst observed 20- and 60-session historical windows, deterministic hypothetical shocks (no fabricated probabilities), and reverse stress test solving uniform shock to hit target loss.
+- **VaR & ES Backtesting (`backtest.py`):** Rolling out-of-sample exceptions, **Kupiec POF** ($\chi^2_1$), **Christoffersen independence** ($\chi^2_1$), **Conditional Coverage** ($\chi^2_2$), and **Acerbi-Szekely `Z2` ES statistic** (with low-power warnings).
+- **Immutable Audit Store & APIs (`store.py`, `api.py`):** `data/risk_audit.sqlite3` (gitignored); 8 FastAPI endpoints under `/api/risk/*` (`status`, `benchmarks`, `asset/analyze`, `portfolio/analyze`, `portfolio/contributions`, `portfolio/stress`, `portfolio/validate`, `history/{analysis_id}`).
+- **Frontend (`RiskIntelligenceWorkspace.tsx`):** 5 tabs — Individual Asset Risk, Portfolio Overview, Risk Attribution, Stress Testing, and Model Validation.
+
+### Live 5-Year NSE Benchmark (`backend/evaluations/reports/phase4_eval_report.json`)
+
+| Instrument | Obs | Ann. Vol | Max DD | 1d 95% Hist. VaR | 1d 95% Hist. CVaR |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `RELIANCE` | `1,236` | `22.51%` | `-27.18%` | `2.07%` | `3.00%` |
+| `HDFCBANK` | `1,236` | `21.30%` | `-31.74%` | `2.05%` | `3.11%` |
+| `INFY` | `1,236` | `26.60%` | `-48.17%` | `2.65%` | `3.82%` |
+| `TCS` | `1,236` | `23.31%` | `-53.39%` | `2.15%` | `3.30%` |
+| `TMPV` (post-demerger) | `292` | `31.68%` | `-38.93%` | `3.16%` | `4.61%` |
+| `TMCV` (post-listing) | `273` | `37.85%` | `-29.08%` | `3.49%` | `4.97%` |
+
+- **4-Stock + 10% Cash Portfolio (`RELIANCE`/`HDFCBANK`/`INFY`/`TCS`, `n=1,235` sessions):** `vol_ann = 15.13%`, `Σ CCR = 0.1513` (**`diff = 0.00e+00`, `reconciled = True`**), Ledoit-Wolf shrinkage `0.0171`.
+- **95% 1-day VaR/ES Backtest (`n=983` out-of-sample sessions, expected `49.1` exceptions):**
+  - `student_t`: `48` (`4.88%`), Kupiec **`p=0.8659`**, Acerbi-Szekely **`ES Z2=+0.0079`**
+  - `gaussian`: `46` (`4.68%`), Kupiec `p=0.6414`, `ES Z2=-0.0668`
+  - `ewma`: `45` (`4.58%`), Kupiec `p=0.5381`, `ES Z2=-0.0386`
+  - `historical`: `56` (`5.70%`), Kupiec `p=0.3263`, `ES Z2=-0.1393`
+
+### Phase 4.1: Backtesting Integrity, Portfolio Realism & Bootstrap Sensitivity
+
+- **Complete VaR/ES Backtesting (`backtest.py`):** Reports Kupiec POF, Christoffersen independence (with transition counts `n00..n11` and safe edge-case handling for `0`/all exceptions), Christoffersen Conditional Coverage, and **centered moving-block bootstrap Acerbi-Szekely `Z2` ES p-values** (`block=5`, `400` resamples, seed `42`). Explicitly distinguishes *failure to reject* from *proof a model is correct*; removed single green `"PASS"` badge from UI.
+  - `historical`: `56/49.1`, `Kupiec p=0.3263`, `Ind p=0.6437`, `CC p=0.5550`, `ES Z2=-0.1393 (boot p=0.1950)`
+  - `gaussian`: `46/49.1`, `Kupiec p=0.6414`, `Ind p=0.2334`, `CC p=0.4412`, `ES Z2=-0.0668 (boot p=0.3400)`
+  - `student_t`: `48/49.1`, `Kupiec p=0.8659`, `Ind p=0.2976`, `CC p=0.5731`, `ES Z2=+0.0099 (boot p=0.5275)`
+  - `ewma`: `45/49.1`, `Kupiec p=0.5381`, `Ind p=0.5191`, `CC p=0.6720`, `ES Z2=-0.0386 (boot p=0.4075)`
+- **Realistic Portfolio Rebalancing & Cost Model (`rebalancing.py`, `POST /api/risk/portfolio/compare-rebalancing`):** Supports `BUY_AND_HOLD`, `MONTHLY_REBALANCE`, `QUARTERLY_REBALANCE`, and `CONSTANT_WEIGHT` with explicit user-supplied cash return and bps transaction cost/slippage (`5y` NSE 4-stock + 10% cash, `0%` cash, `10 bps` txn cost):
+  - `BUY_AND_HOLD`: `0` events, `0.0%/yr` turnover, gross `1.30%` / net `1.30%`, vol `14.84%`
+  - `QUARTERLY_REBALANCE`: `20` events, `11.0%/yr` turnover, gross `3.56%` / net `3.46%`, vol `15.21%`
+  - `MONTHLY_REBALANCE`: `60` events, `21.7%/yr` turnover, gross `5.43%` / net `5.23%`, vol `15.19%`
+  - `CONSTANT_WEIGHT`: `1,234` events, `94.9%/yr` turnover, gross `5.04%` / net **`4.16%`** (`88 bps` cost drag), vol `15.20%`
+- **Bootstrap Block-Length Sensitivity (`block ∈ {5, 10, 20}`):** Portfolio vol 95% CIs remain stable (`[0.1423, 0.1611]`, `[0.1422, 0.1609]`, `[0.1404, 0.1618]`).
+- **Expanded Historical Stress Windows (`stress.py`):** Records `cumulative_loss`, `worst_session_loss`, and `recovery_sessions` (e.g., worst 60-session window `2026-01-01..2026-03-30`: `-19.87%`, worst day `-3.17%`, not yet recovered).
+
 ## Disclaimer
 
 Research and education only. Results are uncertain, provider data is unaudited,

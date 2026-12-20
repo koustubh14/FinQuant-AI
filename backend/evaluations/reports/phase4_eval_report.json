@@ -1,0 +1,1051 @@
+{
+  "generated_at": "2026-12-20T20:22:48.187008+00:00",
+  "phase": "phase-4-risk-intelligence",
+  "zero_cost_compliant": true,
+  "llm_used": false,
+  "elapsed_seconds": 102.09,
+  "asset_risk": {
+    "RELIANCE": {
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "annualized_vol": 0.225051,
+      "ewma_vol_ann": 0.262174,
+      "max_drawdown": -0.271758,
+      "max_dd_duration": 370,
+      "hist_var_95_1d": 0.020725,
+      "hist_cvar_95_1d": 0.02996,
+      "skewness": 0.4935,
+      "excess_kurtosis": 5.7354,
+      "beta_vs_nifty": null,
+      "bootstrap_vol_ci_95": [
+        0.206559,
+        0.241681
+      ],
+      "warnings": [
+        "Corporate action context: Jio Financial Services demerger effective 2023-07-20; Yahoo Finance retroactively adjusts historical prices.",
+        "Benchmark ^NSEI unavailable: ^NSEI: 1 missing price observation(s); no silent forward-fill."
+      ]
+    },
+    "HDFCBANK": {
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "annualized_vol": 0.212963,
+      "ewma_vol_ann": 0.220144,
+      "max_drawdown": -0.317356,
+      "max_dd_duration": 342,
+      "hist_var_95_1d": 0.020455,
+      "hist_cvar_95_1d": 0.031118,
+      "skewness": -0.0576,
+      "excess_kurtosis": 5.3199,
+      "beta_vs_nifty": null,
+      "bootstrap_vol_ci_95": [
+        0.194982,
+        0.23407
+      ],
+      "warnings": [
+        "Corporate action context: HDFC Ltd amalgamation effective 2023-07-01; pre- and post-merger fundamentals differ materially.",
+        "Benchmark ^NSEI unavailable: ^NSEI: 1 missing price observation(s); no silent forward-fill."
+      ]
+    },
+    "INFY": {
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "annualized_vol": 0.265963,
+      "ewma_vol_ann": 0.344877,
+      "max_drawdown": -0.481717,
+      "max_dd_duration": 617,
+      "hist_var_95_1d": 0.026504,
+      "hist_cvar_95_1d": 0.038249,
+      "skewness": -0.136,
+      "excess_kurtosis": 3.1742,
+      "beta_vs_nifty": null,
+      "bootstrap_vol_ci_95": [
+        0.245253,
+        0.281017
+      ],
+      "warnings": [
+        "Benchmark ^NSEI unavailable: ^NSEI: 1 missing price observation(s); no silent forward-fill."
+      ]
+    },
+    "TCS": {
+      "observations": 1236,
+      "start_date": "2021-12-20",
+      "end_date": "2026-12-18",
+      "annualized_vol": 0.233138,
+      "ewma_vol_ann": 0.332795,
+      "max_drawdown": -0.533934,
+      "max_dd_duration": 570,
+      "hist_var_95_1d": 0.021535,
+      "hist_cvar_95_1d": 0.033047,
+      "skewness": 0.1378,
+      "excess_kurtosis": 3.3147,
+      "beta_vs_nifty": null,
+      "bootstrap_vol_ci_95": [
+        0.214667,
+        0.248299
+      ],
+      "warnings": [
+        "Benchmark ^NSEI unavailable: ^NSEI: 1 missing price observation(s); no silent forward-fill."
+      ]
+    },
+    "TMPV": {
+      "observations": 292,
+      "start_date": "2025-10-14",
+      "end_date": "2026-12-18",
+      "annualized_vol": 0.316791,
+      "ewma_vol_ann": 0.329686,
+      "max_drawdown": -0.389341,
+      "max_dd_duration": 278,
+      "hist_var_95_1d": 0.031552,
+      "hist_cvar_95_1d": 0.046116,
+      "skewness": -0.1149,
+      "excess_kurtosis": 2.8636,
+      "beta_vs_nifty": null,
+      "bootstrap_vol_ci_95": [
+        0.273723,
+        0.366085
+      ],
+      "warnings": [
+        "CORPORATE ACTION ISOLATION: excluded 944 pre-demerger session(s) before 2025-10-14 for TMPV. Yahoo Finance maps continuous pre-demerger combined Tata Motors (INE155A01022) history onto TMPV.NS. Strictly isolated to ex-demerger sessions >= 2025-10-14 to prevent the -40.15% demerger cliff from contaminating successor-entity forecasts.",
+        "Benchmark ^NSEI unavailable: ^NSEI: 1 missing price observation(s); no silent forward-fill."
+      ]
+    },
+    "TMCV": {
+      "observations": 273,
+      "start_date": "2025-11-12",
+      "end_date": "2026-12-18",
+      "annualized_vol": 0.378501,
+      "ewma_vol_ann": 0.335204,
+      "max_drawdown": -0.290817,
+      "max_dd_duration": 197,
+      "hist_var_95_1d": 0.034923,
+      "hist_cvar_95_1d": 0.049674,
+      "skewness": 0.3892,
+      "excess_kurtosis": 2.1187,
+      "beta_vs_nifty": null,
+      "bootstrap_vol_ci_95": [
+        0.332071,
+        0.441207
+      ],
+      "warnings": [
+        "Benchmark ^NSEI unavailable: ^NSEI: 1 missing price observation(s); no silent forward-fill."
+      ]
+    }
+  },
+  "portfolio_risk": {
+    "analysis_id": "PRSK-40df4077c233",
+    "code_version": "phase4-1.0.0",
+    "risk_type": "historical_estimated_portfolio_risk",
+    "provenance": {
+      "provider": "yahoo_finance",
+      "symbols": [
+        "RELIANCE",
+        "HDFCBANK",
+        "INFY",
+        "TCS"
+      ],
+      "exchange": "NSE",
+      "retrieved_at": "2026-12-20T20:21:19.134316+00:00",
+      "start_date": "2021-12-21",
+      "end_date": "2026-12-18",
+      "observations": 1235,
+      "return_definition": "simple",
+      "price_basis": "adjusted_close",
+      "calendar_version": "nse-cal-2024-2027-v1",
+      "data_sha256": "4b4a2a5e91eba9f1fe6f90a7ef0ee4d95dbc3ef9330c630327bd480cf07a4c84",
+      "corporate_action_warnings": [
+        "Corporate action context: Jio Financial Services demerger effective 2023-07-20; Yahoo Finance retroactively adjusts historical prices.",
+        "Corporate action context: HDFC Ltd amalgamation effective 2023-07-01; pre- and post-merger fundamentals differ materially."
+      ]
+    },
+    "normalized_weights": {
+      "RELIANCE": 0.225,
+      "HDFCBANK": 0.225,
+      "INFY": 0.225,
+      "TCS": 0.225
+    },
+    "cash_weight": 0.1,
+    "total_return": 0.050378,
+    "annualized_return": 0.010079,
+    "portfolio_volatility_annualized": 0.151261,
+    "portfolio_variance_annualized": 0.0228798,
+    "downside": {
+      "downside_deviation_daily": 0.006693,
+      "downside_deviation_annualized": 0.106243,
+      "semi_deviation_daily": 0.006738,
+      "downside_frequency": 0.5134,
+      "max_drawdown": -0.298693,
+      "current_drawdown": -0.190007,
+      "average_drawdown": -0.093172,
+      "max_drawdown_duration_sessions": 550,
+      "max_recovery_duration_sessions": 420,
+      "currently_underwater": true
+    },
+    "var_cvar": [
+      {
+        "horizon_days": 1,
+        "confidence_level": 0.95,
+        "observations": 1235,
+        "overlapping": false,
+        "historical_var": 0.015451,
+        "gaussian_var": 0.015663,
+        "student_t_var": 0.01523,
+        "ewma_var": 0.01996,
+        "historical_cvar": 0.021217,
+        "sqrt_t_approx_var": null,
+        "method_note": "Positive loss convention. Aggregated 1-session returns. CVaR is the conditional mean loss beyond the VaR cutoff."
+      },
+      {
+        "horizon_days": 1,
+        "confidence_level": 0.99,
+        "observations": 1235,
+        "overlapping": false,
+        "historical_var": 0.02591,
+        "gaussian_var": 0.022188,
+        "student_t_var": 0.024958,
+        "ewma_var": 0.02823,
+        "historical_cvar": 0.031173,
+        "sqrt_t_approx_var": null,
+        "method_note": "Positive loss convention. Aggregated 1-session returns. CVaR is the conditional mean loss beyond the VaR cutoff."
+      },
+      {
+        "horizon_days": 5,
+        "confidence_level": 0.95,
+        "observations": 1231,
+        "overlapping": true,
+        "historical_var": 0.036617,
+        "gaussian_var": 0.035598,
+        "student_t_var": 0.035391,
+        "ewma_var": 0.044632,
+        "historical_cvar": 0.046233,
+        "sqrt_t_approx_var": 0.034549,
+        "method_note": "Positive loss convention. Aggregated 5-session returns (overlapping sample). CVaR is the conditional mean loss beyond the VaR cutoff."
+      },
+      {
+        "horizon_days": 5,
+        "confidence_level": 0.99,
+        "observations": 1231,
+        "overlapping": true,
+        "historical_var": 0.053124,
+        "gaussian_var": 0.050521,
+        "student_t_var": 0.051867,
+        "ewma_var": 0.063123,
+        "historical_cvar": 0.059707,
+        "sqrt_t_approx_var": 0.057937,
+        "method_note": "Positive loss convention. Aggregated 5-session returns (overlapping sample). CVaR is the conditional mean loss beyond the VaR cutoff."
+      },
+      {
+        "horizon_days": 20,
+        "confidence_level": 0.95,
+        "observations": 1216,
+        "overlapping": true,
+        "historical_var": 0.0657,
+        "gaussian_var": 0.068589,
+        "student_t_var": 0.068645,
+        "ewma_var": 0.089263,
+        "historical_cvar": 0.081767,
+        "sqrt_t_approx_var": 0.069097,
+        "method_note": "Positive loss convention. Aggregated 20-session returns (overlapping sample). CVaR is the conditional mean loss beyond the VaR cutoff."
+      },
+      {
+        "horizon_days": 20,
+        "confidence_level": 0.99,
+        "observations": 1216,
+        "overlapping": true,
+        "historical_var": 0.093072,
+        "gaussian_var": 0.097582,
+        "student_t_var": 0.099258,
+        "ewma_var": 0.126247,
+        "historical_cvar": 0.100784,
+        "sqrt_t_approx_var": 0.115875,
+        "method_note": "Positive loss convention. Aggregated 20-session returns (overlapping sample). CVaR is the conditional mean loss beyond the VaR cutoff."
+      }
+    ],
+    "covariance": {
+      "estimator": "ledoit_wolf",
+      "shrinkage_coefficient": 0.0171,
+      "complete_case_observations": 1235,
+      "window_start": "2021-12-21",
+      "window_end": "2026-12-18",
+      "pairwise_observations": {
+        "RELIANCE": {
+          "RELIANCE": 1235,
+          "HDFCBANK": 1235,
+          "INFY": 1235,
+          "TCS": 1235
+        },
+        "HDFCBANK": {
+          "RELIANCE": 1235,
+          "HDFCBANK": 1235,
+          "INFY": 1235,
+          "TCS": 1235
+        },
+        "INFY": {
+          "RELIANCE": 1235,
+          "HDFCBANK": 1235,
+          "INFY": 1235,
+          "TCS": 1235
+        },
+        "TCS": {
+          "RELIANCE": 1235,
+          "HDFCBANK": 1235,
+          "INFY": 1235,
+          "TCS": 1235
+        }
+      },
+      "tickers": [
+        "RELIANCE",
+        "HDFCBANK",
+        "INFY",
+        "TCS"
+      ],
+      "covariance_matrix_annualized": [
+        [
+          0.05068585,
+          0.01702933,
+          0.01387605,
+          0.01324091
+        ],
+        [
+          0.01702933,
+          0.04548553,
+          0.01486093,
+          0.01135546
+        ],
+        [
+          0.01387605,
+          0.01486093,
+          0.07041528,
+          0.04515482
+        ],
+        [
+          0.01324091,
+          0.01135546,
+          0.04515482,
+          0.05432495
+        ]
+      ],
+      "correlation_matrix": [
+        [
+          1.0,
+          0.3547,
+          0.2323,
+          0.2523
+        ],
+        [
+          0.3547,
+          1.0,
+          0.2626,
+          0.2284
+        ],
+        [
+          0.2323,
+          0.2626,
+          1.0,
+          0.7301
+        ],
+        [
+          0.2523,
+          0.2284,
+          0.7301,
+          1.0
+        ]
+      ],
+      "stability_warnings": []
+    },
+    "contributions": [
+      {
+        "ticker": "RELIANCE",
+        "weight": 0.225,
+        "sector": "Energy & Conglomerate",
+        "marginal_contribution": 0.141063,
+        "component_contribution": 0.031739,
+        "pct_contribution": 20.983
+      },
+      {
+        "ticker": "HDFCBANK",
+        "weight": 0.225,
+        "sector": "Financial Services",
+        "marginal_contribution": 0.131988,
+        "component_contribution": 0.029697,
+        "pct_contribution": 19.6331
+      },
+      {
+        "ticker": "INFY",
+        "weight": 0.225,
+        "sector": "Information Technology",
+        "marginal_contribution": 0.214657,
+        "component_contribution": 0.048298,
+        "pct_contribution": 31.9301
+      },
+      {
+        "ticker": "TCS",
+        "weight": 0.225,
+        "sector": "Information Technology",
+        "marginal_contribution": 0.184563,
+        "component_contribution": 0.041527,
+        "pct_contribution": 27.4537
+      }
+    ],
+    "contributions_sum": 0.151261,
+    "reconciliation_diff": 0.0,
+    "reconciled": true,
+    "concentration": {
+      "top_1_exposure": 0.225,
+      "top_5_exposure": 0.9,
+      "hhi_equity": 0.25,
+      "effective_num_positions": 4.0,
+      "sector_exposure": {
+        "Energy & Conglomerate": 0.225,
+        "Financial Services": 0.225,
+        "Information Technology": 0.45
+      },
+      "industry_exposure": {
+        "Diversified": 0.225,
+        "Banking": 0.225,
+        "IT Services": 0.45
+      },
+      "asset_class_exposure": {
+        "Equity": 0.9,
+        "Cash": 0.1
+      },
+      "cash_weight": 0.1,
+      "correlation_warnings": [],
+      "note": "Concentration metrics measure exposure clustering, NOT issuer default risk."
+    },
+    "risk_adjusted": {
+      "annual_risk_free_rate": null,
+      "sharpe_ratio": null,
+      "sortino_ratio": null,
+      "calmar_ratio": 0.0337,
+      "mdd_adjusted_return": 0.1687,
+      "benchmark_symbol": null,
+      "beta": null,
+      "alpha_annualized": null,
+      "tracking_error_annualized": null,
+      "information_ratio": null,
+      "upside_capture": null,
+      "downside_capture": null,
+      "note": "Sharpe/Sortino unavailable: no risk-free rate supplied (never fabricated). Benchmark-relative metrics unavailable: no benchmark series supplied."
+    },
+    "warnings": [
+      "Corporate action context: Jio Financial Services demerger effective 2023-07-20; Yahoo Finance retroactively adjusts historical prices.",
+      "Corporate action context: HDFC Ltd amalgamation effective 2023-07-01; pre- and post-merger fundamentals differ materially."
+    ],
+    "assumptions": [
+      "Constant rebalanced portfolio weights assumed over the historical estimation window.",
+      "Historical volatility, VaR, and CVaR do NOT guarantee future maximum loss bounds.",
+      "Covariance estimator: ledoit_wolf (complete-case n=1235)."
+    ],
+    "generated_at": "2026-12-20T20:21:19.134533+00:00"
+  },
+  "stress_tests": {
+    "historical_scenarios": [
+      {
+        "label": "Worst Observed 20-Session Window",
+        "window_sessions": 20,
+        "start_date": "2026-02-04",
+        "end_date": "2026-03-04",
+        "portfolio_return": -0.126717,
+        "asset_contributions": {
+          "RELIANCE": {
+            "asset_return": -0.064087,
+            "portfolio_contribution": -0.01442
+          },
+          "HDFCBANK": {
+            "asset_return": -0.084379,
+            "portfolio_contribution": -0.018985
+          },
+          "INFY": {
+            "asset_return": -0.210507,
+            "portfolio_contribution": -0.047364
+          },
+          "TCS": {
+            "asset_return": -0.197656,
+            "portfolio_contribution": -0.044473
+          }
+        },
+        "source": "actual_observed_yahoo_finance_returns",
+        "note": "Backward-looking observed loss window; NOT a forecast."
+      },
+      {
+        "label": "Worst Observed 60-Session Window",
+        "window_sessions": 60,
+        "start_date": "2026-01-01",
+        "end_date": "2026-03-30",
+        "portfolio_return": -0.198714,
+        "asset_contributions": {
+          "RELIANCE": {
+            "asset_return": -0.144231,
+            "portfolio_contribution": -0.032452
+          },
+          "HDFCBANK": {
+            "asset_return": -0.261955,
+            "portfolio_contribution": -0.05894
+          },
+          "INFY": {
+            "asset_return": -0.225826,
+            "portfolio_contribution": -0.050811
+          },
+          "TCS": {
+            "asset_return": -0.250895,
+            "portfolio_contribution": -0.056451
+          }
+        },
+        "source": "actual_observed_yahoo_finance_returns",
+        "note": "Backward-looking observed loss window; NOT a forecast."
+      }
+    ],
+    "hypothetical_scenarios": [
+      {
+        "name": "Broad Equity Sell-off (-20%)",
+        "portfolio_pnl_pct": -0.18,
+        "portfolio_loss_pct": 0.18,
+        "asset_contributions": {
+          "RELIANCE": -0.045,
+          "HDFCBANK": -0.045,
+          "INFY": -0.045,
+          "TCS": -0.045
+        },
+        "assumptions": {
+          "name": "Broad Equity Sell-off (-20%)",
+          "broad_equity_shock": -0.2,
+          "sector_shocks": {},
+          "ticker_shocks": {},
+          "interest_rate_bps": 0.0,
+          "fx_shock_pct": 0.0
+        },
+        "probability_assigned": null,
+        "note": "Deterministic hypothetical scenario \u2014 NO probability implied."
+      },
+      {
+        "name": "Banking & Financial Stress (-25% Financials, -10% Broad)",
+        "portfolio_pnl_pct": -0.12375,
+        "portfolio_loss_pct": 0.12375,
+        "asset_contributions": {
+          "RELIANCE": -0.0225,
+          "HDFCBANK": -0.05625,
+          "INFY": -0.0225,
+          "TCS": -0.0225
+        },
+        "assumptions": {
+          "name": "Banking & Financial Stress (-25% Financials, -10% Broad)",
+          "broad_equity_shock": -0.1,
+          "sector_shocks": {
+            "Financial Services": -0.25
+          },
+          "ticker_shocks": {},
+          "interest_rate_bps": 0.0,
+          "fx_shock_pct": 0.0
+        },
+        "probability_assigned": null,
+        "note": "Deterministic hypothetical scenario \u2014 NO probability implied."
+      },
+      {
+        "name": "IT Export Shock (-18% IT, +5% FX)",
+        "portfolio_pnl_pct": -0.081,
+        "portfolio_loss_pct": 0.081,
+        "asset_contributions": {
+          "RELIANCE": 0.0,
+          "HDFCBANK": 0.0,
+          "INFY": -0.0405,
+          "TCS": -0.0405
+        },
+        "assumptions": {
+          "name": "IT Export Shock (-18% IT, +5% FX)",
+          "broad_equity_shock": 0.0,
+          "sector_shocks": {
+            "Information Technology": -0.18
+          },
+          "ticker_shocks": {},
+          "interest_rate_bps": 0.0,
+          "fx_shock_pct": 0.05
+        },
+        "probability_assigned": null,
+        "note": "Deterministic hypothetical scenario \u2014 NO probability implied."
+      },
+      {
+        "name": "Rate Spike (+200 bps, -12% Broad)",
+        "portfolio_pnl_pct": -0.108,
+        "portfolio_loss_pct": 0.108,
+        "asset_contributions": {
+          "RELIANCE": -0.027,
+          "HDFCBANK": -0.027,
+          "INFY": -0.027,
+          "TCS": -0.027
+        },
+        "assumptions": {
+          "name": "Rate Spike (+200 bps, -12% Broad)",
+          "broad_equity_shock": -0.12,
+          "sector_shocks": {},
+          "ticker_shocks": {},
+          "interest_rate_bps": 200.0,
+          "fx_shock_pct": 0.0
+        },
+        "probability_assigned": null,
+        "note": "Deterministic hypothetical scenario \u2014 NO probability implied."
+      }
+    ],
+    "reverse_stress_test": {
+      "target_portfolio_loss": 0.2,
+      "total_equity_exposure": 0.9,
+      "required_uniform_equity_shock": -0.222222,
+      "feasible": true,
+      "note": "A uniform -22.2% drop across all risky holdings generates a 20.0% portfolio loss (cash absorbs zero shock)."
+    },
+    "disclaimer": "All stress scenarios are deterministic calculations, NOT probabilistic forecasts."
+  },
+  "var_es_backtests": {
+    "historical": {
+      "confidence_level": 0.95,
+      "method": "historical",
+      "observations": 983,
+      "train_window": 252,
+      "exception_count": 56,
+      "exception_rate": 0.057,
+      "expected_rate": 0.05,
+      "expected_exceptions": 49.15,
+      "kupiec_lr_stat": 0.9636,
+      "kupiec_pvalue": 0.3263,
+      "kupiec_pass": true,
+      "christoffersen_lr_ind": 0.2139,
+      "christoffersen_pvalue": 0.6437,
+      "conditional_coverage_lr": 1.1775,
+      "conditional_coverage_pvalue": 0.555,
+      "es_z2_stat": -0.1393,
+      "es_note": "Acerbi-Szekely (2014) Z2 statistic: ~0 indicates well-calibrated ES; strongly negative values indicate under-estimated tail losses. Not a regulatory compliance certification.",
+      "low_power_warning": null,
+      "recent_exceptions": [
+        {
+          "date": "2026-03-11",
+          "loss": 0.014743,
+          "var_threshold": 0.013285,
+          "es_threshold": 0.020081
+        },
+        {
+          "date": "2026-03-19",
+          "loss": 0.031732,
+          "var_threshold": 0.014598,
+          "es_threshold": 0.020101
+        },
+        {
+          "date": "2026-03-27",
+          "loss": 0.018336,
+          "var_threshold": 0.015026,
+          "es_threshold": 0.021408
+        },
+        {
+          "date": "2026-04-13",
+          "loss": 0.017522,
+          "var_threshold": 0.015026,
+          "es_threshold": 0.02119
+        },
+        {
+          "date": "2026-04-22",
+          "loss": 0.015669,
+          "var_threshold": 0.014397,
+          "es_threshold": 0.02009
+        },
+        {
+          "date": "2026-04-24",
+          "loss": 0.02921,
+          "var_threshold": 0.014598,
+          "es_threshold": 0.020182
+        },
+        {
+          "date": "2026-05-12",
+          "loss": 0.023534,
+          "var_threshold": 0.015026,
+          "es_threshold": 0.021294
+        },
+        {
+          "date": "2026-06-03",
+          "loss": 0.026019,
+          "var_threshold": 0.015026,
+          "es_threshold": 0.021424
+        },
+        {
+          "date": "2026-06-19",
+          "loss": 0.028108,
+          "var_threshold": 0.015505,
+          "es_threshold": 0.022243
+        },
+        {
+          "date": "2026-06-23",
+          "loss": 0.021081,
+          "var_threshold": 0.015833,
+          "es_threshold": 0.0232
+        },
+        {
+          "date": "2026-06-30",
+          "loss": 0.016495,
+          "var_threshold": 0.016069,
+          "es_threshold": 0.023588
+        },
+        {
+          "date": "2026-09-09",
+          "loss": 0.022364,
+          "var_threshold": 0.016069,
+          "es_threshold": 0.023595
+        },
+        {
+          "date": "2026-10-28",
+          "loss": 0.016533,
+          "var_threshold": 0.016285,
+          "es_threshold": 0.024075
+        },
+        {
+          "date": "2026-12-02",
+          "loss": 0.018622,
+          "var_threshold": 0.016512,
+          "es_threshold": 0.024078
+        },
+        {
+          "date": "2026-12-10",
+          "loss": 0.017442,
+          "var_threshold": 0.016978,
+          "es_threshold": 0.024239
+        }
+      ]
+    },
+    "gaussian": {
+      "confidence_level": 0.95,
+      "method": "gaussian",
+      "observations": 983,
+      "train_window": 252,
+      "exception_count": 46,
+      "exception_rate": 0.0468,
+      "expected_rate": 0.05,
+      "expected_exceptions": 49.15,
+      "kupiec_lr_stat": 0.217,
+      "kupiec_pvalue": 0.6414,
+      "kupiec_pass": true,
+      "christoffersen_lr_ind": 1.4197,
+      "christoffersen_pvalue": 0.2334,
+      "conditional_coverage_lr": 1.6367,
+      "conditional_coverage_pvalue": 0.4412,
+      "es_z2_stat": -0.0668,
+      "es_note": "Acerbi-Szekely (2014) Z2 statistic: ~0 indicates well-calibrated ES; strongly negative values indicate under-estimated tail losses. Not a regulatory compliance certification.",
+      "low_power_warning": null,
+      "recent_exceptions": [
+        {
+          "date": "2026-02-12",
+          "loss": 0.030091,
+          "var_threshold": 0.013962,
+          "es_threshold": 0.017457
+        },
+        {
+          "date": "2026-02-13",
+          "loss": 0.016112,
+          "var_threshold": 0.014425,
+          "es_threshold": 0.018007
+        },
+        {
+          "date": "2026-02-24",
+          "loss": 0.020505,
+          "var_threshold": 0.014434,
+          "es_threshold": 0.018031
+        },
+        {
+          "date": "2026-03-11",
+          "loss": 0.014743,
+          "var_threshold": 0.014407,
+          "es_threshold": 0.018009
+        },
+        {
+          "date": "2026-03-19",
+          "loss": 0.031732,
+          "var_threshold": 0.014665,
+          "es_threshold": 0.018308
+        },
+        {
+          "date": "2026-03-27",
+          "loss": 0.018336,
+          "var_threshold": 0.015181,
+          "es_threshold": 0.018944
+        },
+        {
+          "date": "2026-04-13",
+          "loss": 0.017522,
+          "var_threshold": 0.015356,
+          "es_threshold": 0.019173
+        },
+        {
+          "date": "2026-04-22",
+          "loss": 0.015669,
+          "var_threshold": 0.014869,
+          "es_threshold": 0.018621
+        },
+        {
+          "date": "2026-04-24",
+          "loss": 0.02921,
+          "var_threshold": 0.015122,
+          "es_threshold": 0.018893
+        },
+        {
+          "date": "2026-05-12",
+          "loss": 0.023534,
+          "var_threshold": 0.015681,
+          "es_threshold": 0.019505
+        },
+        {
+          "date": "2026-06-03",
+          "loss": 0.026019,
+          "var_threshold": 0.015222,
+          "es_threshold": 0.018921
+        },
+        {
+          "date": "2026-06-19",
+          "loss": 0.028108,
+          "var_threshold": 0.015823,
+          "es_threshold": 0.019636
+        },
+        {
+          "date": "2026-06-23",
+          "loss": 0.021081,
+          "var_threshold": 0.016122,
+          "es_threshold": 0.020004
+        },
+        {
+          "date": "2026-06-30",
+          "loss": 0.016495,
+          "var_threshold": 0.016388,
+          "es_threshold": 0.020325
+        },
+        {
+          "date": "2026-09-09",
+          "loss": 0.022364,
+          "var_threshold": 0.017195,
+          "es_threshold": 0.021389
+        }
+      ]
+    },
+    "student_t": {
+      "confidence_level": 0.95,
+      "method": "student_t",
+      "observations": 983,
+      "train_window": 252,
+      "exception_count": 48,
+      "exception_rate": 0.0488,
+      "expected_rate": 0.05,
+      "expected_exceptions": 49.15,
+      "kupiec_lr_stat": 0.0285,
+      "kupiec_pvalue": 0.8659,
+      "kupiec_pass": true,
+      "christoffersen_lr_ind": 1.0847,
+      "christoffersen_pvalue": 0.2976,
+      "conditional_coverage_lr": 1.1132,
+      "conditional_coverage_pvalue": 0.5731,
+      "es_z2_stat": 0.0079,
+      "es_note": "Acerbi-Szekely (2014) Z2 statistic: ~0 indicates well-calibrated ES; strongly negative values indicate under-estimated tail losses. Not a regulatory compliance certification.",
+      "low_power_warning": null,
+      "recent_exceptions": [
+        {
+          "date": "2026-02-12",
+          "loss": 0.030091,
+          "var_threshold": 0.0134,
+          "es_threshold": 0.018891
+        },
+        {
+          "date": "2026-02-13",
+          "loss": 0.016112,
+          "var_threshold": 0.013711,
+          "es_threshold": 0.019752
+        },
+        {
+          "date": "2026-02-24",
+          "loss": 0.020505,
+          "var_threshold": 0.013682,
+          "es_threshold": 0.019492
+        },
+        {
+          "date": "2026-03-11",
+          "loss": 0.014743,
+          "var_threshold": 0.013644,
+          "es_threshold": 0.020081
+        },
+        {
+          "date": "2026-03-19",
+          "loss": 0.031732,
+          "var_threshold": 0.013958,
+          "es_threshold": 0.0197
+        },
+        {
+          "date": "2026-03-27",
+          "loss": 0.018336,
+          "var_threshold": 0.01433,
+          "es_threshold": 0.020502
+        },
+        {
+          "date": "2026-04-13",
+          "loss": 0.017522,
+          "var_threshold": 0.014586,
+          "es_threshold": 0.020729
+        },
+        {
+          "date": "2026-04-22",
+          "loss": 0.015669,
+          "var_threshold": 0.014156,
+          "es_threshold": 0.019679
+        },
+        {
+          "date": "2026-04-24",
+          "loss": 0.02921,
+          "var_threshold": 0.014408,
+          "es_threshold": 0.019774
+        },
+        {
+          "date": "2026-05-12",
+          "loss": 0.023534,
+          "var_threshold": 0.014835,
+          "es_threshold": 0.021294
+        },
+        {
+          "date": "2026-06-03",
+          "loss": 0.026019,
+          "var_threshold": 0.014643,
+          "es_threshold": 0.020947
+        },
+        {
+          "date": "2026-06-19",
+          "loss": 0.028108,
+          "var_threshold": 0.015288,
+          "es_threshold": 0.021752
+        },
+        {
+          "date": "2026-06-23",
+          "loss": 0.021081,
+          "var_threshold": 0.015473,
+          "es_threshold": 0.022662
+        },
+        {
+          "date": "2026-06-30",
+          "loss": 0.016495,
+          "var_threshold": 0.015755,
+          "es_threshold": 0.023049
+        },
+        {
+          "date": "2026-09-09",
+          "loss": 0.022364,
+          "var_threshold": 0.016812,
+          "es_threshold": 0.02492
+        }
+      ]
+    },
+    "ewma": {
+      "confidence_level": 0.95,
+      "method": "ewma",
+      "observations": 983,
+      "train_window": 252,
+      "exception_count": 45,
+      "exception_rate": 0.0458,
+      "expected_rate": 0.05,
+      "expected_exceptions": 49.15,
+      "kupiec_lr_stat": 0.3791,
+      "kupiec_pvalue": 0.5381,
+      "kupiec_pass": true,
+      "christoffersen_lr_ind": 0.4158,
+      "christoffersen_pvalue": 0.5191,
+      "conditional_coverage_lr": 0.7949,
+      "conditional_coverage_pvalue": 0.672,
+      "es_z2_stat": -0.0386,
+      "es_note": "Acerbi-Szekely (2014) Z2 statistic: ~0 indicates well-calibrated ES; strongly negative values indicate under-estimated tail losses. Not a regulatory compliance certification.",
+      "low_power_warning": null,
+      "recent_exceptions": [
+        {
+          "date": "2025-07-11",
+          "loss": 0.016414,
+          "var_threshold": 0.011339,
+          "es_threshold": 0.014219
+        },
+        {
+          "date": "2025-08-28",
+          "loss": 0.012308,
+          "var_threshold": 0.012213,
+          "es_threshold": 0.015316
+        },
+        {
+          "date": "2025-09-22",
+          "loss": 0.016033,
+          "var_threshold": 0.010792,
+          "es_threshold": 0.013534
+        },
+        {
+          "date": "2026-01-05",
+          "loss": 0.014479,
+          "var_threshold": 0.009515,
+          "es_threshold": 0.011932
+        },
+        {
+          "date": "2026-01-08",
+          "loss": 0.015372,
+          "var_threshold": 0.011038,
+          "es_threshold": 0.013842
+        },
+        {
+          "date": "2026-02-04",
+          "loss": 0.027984,
+          "var_threshold": 0.013631,
+          "es_threshold": 0.017094
+        },
+        {
+          "date": "2026-02-12",
+          "loss": 0.030091,
+          "var_threshold": 0.01567,
+          "es_threshold": 0.01965
+        },
+        {
+          "date": "2026-02-24",
+          "loss": 0.020505,
+          "var_threshold": 0.017245,
+          "es_threshold": 0.021626
+        },
+        {
+          "date": "2026-03-19",
+          "loss": 0.031732,
+          "var_threshold": 0.015739,
+          "es_threshold": 0.019738
+        },
+        {
+          "date": "2026-04-24",
+          "loss": 0.02921,
+          "var_threshold": 0.020402,
+          "es_threshold": 0.025585
+        },
+        {
+          "date": "2026-05-12",
+          "loss": 0.023534,
+          "var_threshold": 0.018753,
+          "es_threshold": 0.023517
+        },
+        {
+          "date": "2026-06-03",
+          "loss": 0.026019,
+          "var_threshold": 0.019776,
+          "es_threshold": 0.024801
+        },
+        {
+          "date": "2026-06-19",
+          "loss": 0.028108,
+          "var_threshold": 0.018751,
+          "es_threshold": 0.023514
+        },
+        {
+          "date": "2026-06-23",
+          "loss": 0.021081,
+          "var_threshold": 0.021022,
+          "es_threshold": 0.026362
+        },
+        {
+          "date": "2026-09-09",
+          "loss": 0.022364,
+          "var_threshold": 0.015761,
+          "es_threshold": 0.019765
+        }
+      ]
+    }
+  }
+}

@@ -447,6 +447,9 @@ export interface ClaimVerifyResponse {
   input_fact_ids: string[];
   citations: FinancialCitationRef[];
   comparability_warnings: string[];
+  corporate_action_warnings?: string[];
+  data_adjustment_note?: string;
+  sample_size_warning?: string | null;
   limitations: string[];
   llm_used: boolean;
 }
@@ -527,6 +530,7 @@ export interface ForecastModelRow {
     n: number;
     horizon: number;
     mean_loss_diff: number;
+    improvement_ci_95?: number[] | null;
     dm_stat: number | null;
     p_value: number | null;
     holm_adjusted_p_value: number | null;
@@ -558,11 +562,23 @@ export interface ForecastModelRow {
     underpowered: boolean;
     note: string;
   }>;
+  calibration_comparison?: Array<{
+    method: string;
+    n: number;
+    coverage_80?: number;
+    coverage_80_ci_95?: number[];
+    coverage_95?: number;
+    coverage_95_ci_95?: number[];
+    avg_width_95?: number;
+    interval_score_95?: number;
+    note: string;
+  }>;
 }
 
 export interface ForecastValidationResponse {
   run_id: string;
   code_version: string;
+  calendar_version?: string;
   ticker: string;
   exchange: string;
   target: ForecastTargetType;
@@ -598,7 +614,116 @@ export interface ForecastValidationResponse {
     lower_95: number | null;
     upper_95: number | null;
   }>;
+  corporate_action_warnings?: string[];
+  data_adjustment_note?: string;
+  sample_size_warning?: string | null;
   limitations: string[];
   generated_at: string;
   llm_used: boolean;
+}
+
+// --- Phase 4: Statistical Risk & Portfolio Intelligence ---
+
+export interface PortfolioHoldingInput {
+  ticker: string;
+  weight: number;
+  sector: string;
+  industry: string;
+}
+
+export interface VaRCVaRMetric {
+  horizon_days: number;
+  confidence_level: number;
+  observations: number;
+  overlapping: boolean;
+  historical_var: number;
+  gaussian_var: number;
+  student_t_var: number | null;
+  ewma_var: number | null;
+  historical_cvar: number;
+  sqrt_t_approx_var: number | null;
+}
+
+export interface AssetRiskResponse {
+  analysis_id: string;
+  ticker: string;
+  provenance: {
+    provider: string;
+    start_date: string | null;
+    end_date: string | null;
+    observations: number;
+    calendar_version: string;
+  };
+  volatility: { annualized_volatility: number; ewma_annualized: number | null };
+  downside: { max_drawdown: number; max_drawdown_duration_sessions: number };
+  var_cvar: VaRCVaRMetric[];
+  distribution: { skewness: number | null; excess_kurtosis: number | null };
+  risk_adjusted: { beta: number | null; sharpe_ratio: number | null };
+  warnings: string[];
+}
+
+export interface PortfolioRiskResponse {
+  analysis_id: string;
+  portfolio_volatility_annualized: number;
+  cash_weight: number;
+  contributions_sum: number;
+  reconciliation_diff: number;
+  reconciled: boolean;
+  downside: { max_drawdown: number };
+  covariance: {
+    estimator: string;
+    shrinkage_coefficient: number | null;
+    complete_case_observations: number;
+  };
+  contributions: Array<{
+    ticker: string;
+    weight: number;
+    sector: string;
+    marginal_contribution: number;
+    component_contribution: number;
+    pct_contribution: number;
+  }>;
+  concentration: {
+    hhi_equity: number;
+    effective_num_positions: number;
+    note: string;
+  };
+}
+
+export interface VaRBacktestResult {
+  confidence_level: number;
+  method: string;
+  observations: number;
+  exception_count: number;
+  expected_exceptions: number;
+  significance_level?: number;
+  transition_counts?: Record<string, number>;
+  kupiec_pvalue: number | null;
+  kupiec_pass: boolean | null;
+  kupiec_interpretation?: string;
+  christoffersen_pvalue: number | null;
+  christoffersen_interpretation?: string;
+  conditional_coverage_pvalue?: number | null;
+  conditional_coverage_interpretation?: string;
+  es_z2_stat: number | null;
+  es_z2_pvalue?: number | null;
+  es_tail_observations?: number;
+  es_expected_tail_loss?: number | null;
+  es_realized_tail_loss?: number | null;
+  es_interpretation?: string;
+  es_note: string;
+  low_power_warning: string | null;
+}
+
+export interface RebalanceComparisonItem {
+  mode: string;
+  implied_rebalancing_assumption: string;
+  rebalance_events: number;
+  annualized_turnover: number;
+  total_cost_drag_fraction: number;
+  annual_cash_return_assumption: number;
+  transaction_cost_bps: number;
+  slippage_bps: number;
+  gross: { total_return: number; annualized_return: number; annualized_volatility: number; max_drawdown: number; var_95_1d: number; cvar_95_1d: number };
+  net: { total_return: number; annualized_return: number; annualized_volatility: number; max_drawdown: number; var_95_1d: number; cvar_95_1d: number };
 }

@@ -1,0 +1,954 @@
+{
+  "generated_at": "2026-12-20T20:27:50.010668+00:00",
+  "phase": "phase-4.1-risk-validation",
+  "zero_cost_compliant": true,
+  "llm_used": false,
+  "elapsed_seconds": 38.09,
+  "rebalancing_0pct_cash_10bps": [
+    {
+      "mode": "BUY_AND_HOLD",
+      "implied_rebalancing_assumption": "Initial weights only; weights drift freely with asset returns (no turnover).",
+      "observations": 1235,
+      "cash_weight": 0.1,
+      "annual_cash_return_assumption": 0.0,
+      "transaction_cost_bps": 10.0,
+      "slippage_bps": 0.0,
+      "rebalance_events": 0,
+      "total_one_way_turnover": 0.0,
+      "annualized_turnover": 0.0,
+      "total_cost_drag_fraction": 0.0,
+      "gross": {
+        "total_return": 0.01302,
+        "annualized_return": 0.002643,
+        "annualized_volatility": 0.148375,
+        "max_drawdown": -0.300678,
+        "var_95_1d": 0.015605,
+        "cvar_95_1d": 0.020696
+      },
+      "net": {
+        "total_return": 0.01302,
+        "annualized_return": 0.002643,
+        "annualized_volatility": 0.148375,
+        "max_drawdown": -0.300678,
+        "var_95_1d": 0.015605,
+        "cvar_95_1d": 0.020696
+      },
+      "ending_drifted_weights": {
+        "RELIANCE": 0.268308,
+        "HDFCBANK": 0.291828,
+        "INFY": 0.157949,
+        "TCS": 0.183201
+      },
+      "ending_cash_weight": 0.098715
+    },
+    {
+      "mode": "MONTHLY_REBALANCE",
+      "implied_rebalancing_assumption": "Rebalanced at first observed NSE trading session of each calendar month.",
+      "observations": 1235,
+      "cash_weight": 0.1,
+      "annual_cash_return_assumption": 0.0,
+      "transaction_cost_bps": 10.0,
+      "slippage_bps": 0.0,
+      "rebalance_events": 60,
+      "total_one_way_turnover": 1.0638,
+      "annualized_turnover": 0.2171,
+      "total_cost_drag_fraction": 0.001918,
+      "gross": {
+        "total_return": 0.054312,
+        "annualized_return": 0.01085,
+        "annualized_volatility": 0.151861,
+        "max_drawdown": -0.297295,
+        "var_95_1d": 0.015443,
+        "cvar_95_1d": 0.021161
+      },
+      "net": {
+        "total_return": 0.052298,
+        "annualized_return": 0.010456,
+        "annualized_volatility": 0.151853,
+        "max_drawdown": -0.297913,
+        "var_95_1d": 0.015443,
+        "cvar_95_1d": 0.021163
+      },
+      "ending_drifted_weights": {
+        "RELIANCE": 0.211813,
+        "HDFCBANK": 0.235748,
+        "INFY": 0.218193,
+        "TCS": 0.229725
+      },
+      "ending_cash_weight": 0.10452
+    },
+    {
+      "mode": "QUARTERLY_REBALANCE",
+      "implied_rebalancing_assumption": "Rebalanced at first observed NSE trading session of each calendar quarter.",
+      "observations": 1235,
+      "cash_weight": 0.1,
+      "annual_cash_return_assumption": 0.0,
+      "transaction_cost_bps": 10.0,
+      "slippage_bps": 0.0,
+      "rebalance_events": 20,
+      "total_one_way_turnover": 0.5379,
+      "annualized_turnover": 0.1097,
+      "total_cost_drag_fraction": 0.000951,
+      "gross": {
+        "total_return": 0.035563,
+        "annualized_return": 0.007156,
+        "annualized_volatility": 0.152087,
+        "max_drawdown": -0.301743,
+        "var_95_1d": 0.015508,
+        "cvar_95_1d": 0.021192
+      },
+      "net": {
+        "total_return": 0.034579,
+        "annualized_return": 0.006961,
+        "annualized_volatility": 0.152087,
+        "max_drawdown": -0.302111,
+        "var_95_1d": 0.015508,
+        "cvar_95_1d": 0.021194
+      },
+      "ending_drifted_weights": {
+        "RELIANCE": 0.205549,
+        "HDFCBANK": 0.242166,
+        "INFY": 0.221418,
+        "TCS": 0.243839
+      },
+      "ending_cash_weight": 0.087029
+    },
+    {
+      "mode": "CONSTANT_WEIGHT",
+      "implied_rebalancing_assumption": "Theoretical daily rebalancing back to target weights every session.",
+      "observations": 1235,
+      "cash_weight": 0.1,
+      "annual_cash_return_assumption": 0.0,
+      "transaction_cost_bps": 10.0,
+      "slippage_bps": 0.0,
+      "rebalance_events": 1234,
+      "total_one_way_turnover": 4.6506,
+      "annualized_turnover": 0.9489,
+      "total_cost_drag_fraction": 0.008418,
+      "gross": {
+        "total_return": 0.050378,
+        "annualized_return": 0.010079,
+        "annualized_volatility": 0.151992,
+        "max_drawdown": -0.298692,
+        "var_95_1d": 0.015451,
+        "cvar_95_1d": 0.021217
+      },
+      "net": {
+        "total_return": 0.041572,
+        "annualized_return": 0.008346,
+        "annualized_volatility": 0.151992,
+        "max_drawdown": -0.301169,
+        "var_95_1d": 0.015457,
+        "cvar_95_1d": 0.021225
+      },
+      "ending_drifted_weights": {
+        "RELIANCE": 0.22426,
+        "HDFCBANK": 0.223633,
+        "INFY": 0.224657,
+        "TCS": 0.227939
+      },
+      "ending_cash_weight": 0.099511
+    }
+  ],
+  "quarterly_6pct_cash_10bps": {
+    "mode": "QUARTERLY_REBALANCE",
+    "implied_rebalancing_assumption": "Rebalanced at first observed NSE trading session of each calendar quarter.",
+    "observations": 1235,
+    "cash_weight": 0.1,
+    "annual_cash_return_assumption": 0.06,
+    "transaction_cost_bps": 10.0,
+    "slippage_bps": 0.0,
+    "rebalance_events": 20,
+    "total_one_way_turnover": 0.5391,
+    "annualized_turnover": 0.11,
+    "total_cost_drag_fraction": 0.00095,
+    "gross": {
+      "total_return": 0.06589,
+      "annualized_return": 0.013106,
+      "annualized_volatility": 0.151985,
+      "max_drawdown": -0.292847,
+      "var_95_1d": 0.01547,
+      "cvar_95_1d": 0.021155
+    },
+    "net": {
+      "total_return": 0.064878,
+      "annualized_return": 0.012909,
+      "annualized_volatility": 0.151985,
+      "max_drawdown": -0.29322,
+      "var_95_1d": 0.01547,
+      "cvar_95_1d": 0.021156
+    },
+    "ending_drifted_weights": {
+      "RELIANCE": 0.205328,
+      "HDFCBANK": 0.241906,
+      "INFY": 0.22118,
+      "TCS": 0.243578
+    },
+    "ending_cash_weight": 0.088008
+  },
+  "var_es_backtests": {
+    "historical": {
+      "confidence_level": 0.95,
+      "method": "historical",
+      "observations": 983,
+      "train_window": 252,
+      "exception_count": 56,
+      "exception_rate": 0.057,
+      "expected_rate": 0.05,
+      "expected_exceptions": 49.15,
+      "significance_level": 0.05,
+      "transition_counts": {
+        "n00": 874,
+        "n01": 52,
+        "n10": 52,
+        "n11": 4
+      },
+      "kupiec_lr_stat": 0.9636,
+      "kupiec_pvalue": 0.3263,
+      "kupiec_pass": true,
+      "kupiec_interpretation": "Fail to reject unconditional coverage null (p=0.3263). Not proof that the VaR model is correctly specified.",
+      "christoffersen_lr_ind": 0.2139,
+      "christoffersen_pvalue": 0.6437,
+      "christoffersen_interpretation": "Fail to reject independence null (p=0.6437). Not proof of absence of clustering.",
+      "conditional_coverage_lr": 1.1775,
+      "conditional_coverage_pvalue": 0.555,
+      "conditional_coverage_interpretation": "Fail to reject conditional coverage null (p=0.5550).",
+      "es_z2_stat": -0.1393,
+      "es_z2_pvalue": 0.195,
+      "es_tail_observations": 56,
+      "es_expected_tail_loss": 0.018873,
+      "es_realized_tail_loss": 0.018743,
+      "es_null_hypothesis": "H0: E[Z2] = 0 (correctly calibrated ES) vs H1: E[Z2] < 0 (under-estimated tail risk).",
+      "es_calibration_method": "one_sided_bootstrap_z2_reference",
+      "es_bootstrap_resamples": 400,
+      "es_bootstrap_seed": 42,
+      "es_interpretation": "Fail to reject ES adequacy null (bootstrap p=0.1950). Raw Z2 near zero is NOT proof of ES correctness.",
+      "es_note": "Acerbi-Szekely (2014) Z2 statistic calibrated via centered moving-block bootstrap (block=5). Separate from VaR backtesting; NOT a regulatory compliance certification.",
+      "low_power_warning": null,
+      "recent_exceptions": [
+        {
+          "date": "2026-03-11",
+          "loss": 0.014743,
+          "var_threshold": 0.013285,
+          "es_threshold": 0.020081
+        },
+        {
+          "date": "2026-03-19",
+          "loss": 0.031732,
+          "var_threshold": 0.014598,
+          "es_threshold": 0.020101
+        },
+        {
+          "date": "2026-03-27",
+          "loss": 0.018336,
+          "var_threshold": 0.015026,
+          "es_threshold": 0.021408
+        },
+        {
+          "date": "2026-04-13",
+          "loss": 0.017522,
+          "var_threshold": 0.015026,
+          "es_threshold": 0.02119
+        },
+        {
+          "date": "2026-04-22",
+          "loss": 0.015669,
+          "var_threshold": 0.014397,
+          "es_threshold": 0.02009
+        },
+        {
+          "date": "2026-04-24",
+          "loss": 0.02921,
+          "var_threshold": 0.014598,
+          "es_threshold": 0.020182
+        },
+        {
+          "date": "2026-05-12",
+          "loss": 0.023534,
+          "var_threshold": 0.015026,
+          "es_threshold": 0.021294
+        },
+        {
+          "date": "2026-06-03",
+          "loss": 0.026019,
+          "var_threshold": 0.015026,
+          "es_threshold": 0.021424
+        },
+        {
+          "date": "2026-06-19",
+          "loss": 0.028108,
+          "var_threshold": 0.015505,
+          "es_threshold": 0.022243
+        },
+        {
+          "date": "2026-06-23",
+          "loss": 0.021081,
+          "var_threshold": 0.015833,
+          "es_threshold": 0.0232
+        },
+        {
+          "date": "2026-06-30",
+          "loss": 0.016495,
+          "var_threshold": 0.016069,
+          "es_threshold": 0.023588
+        },
+        {
+          "date": "2026-09-09",
+          "loss": 0.022364,
+          "var_threshold": 0.016069,
+          "es_threshold": 0.023595
+        },
+        {
+          "date": "2026-10-28",
+          "loss": 0.016533,
+          "var_threshold": 0.016285,
+          "es_threshold": 0.024075
+        },
+        {
+          "date": "2026-12-02",
+          "loss": 0.018622,
+          "var_threshold": 0.016512,
+          "es_threshold": 0.024078
+        },
+        {
+          "date": "2026-12-10",
+          "loss": 0.017442,
+          "var_threshold": 0.016978,
+          "es_threshold": 0.024239
+        }
+      ]
+    },
+    "gaussian": {
+      "confidence_level": 0.95,
+      "method": "gaussian",
+      "observations": 983,
+      "train_window": 252,
+      "exception_count": 46,
+      "exception_rate": 0.0468,
+      "expected_rate": 0.05,
+      "expected_exceptions": 49.15,
+      "significance_level": 0.05,
+      "transition_counts": {
+        "n00": 894,
+        "n01": 42,
+        "n10": 42,
+        "n11": 4
+      },
+      "kupiec_lr_stat": 0.217,
+      "kupiec_pvalue": 0.6414,
+      "kupiec_pass": true,
+      "kupiec_interpretation": "Fail to reject unconditional coverage null (p=0.6414). Not proof that the VaR model is correctly specified.",
+      "christoffersen_lr_ind": 1.4197,
+      "christoffersen_pvalue": 0.2334,
+      "christoffersen_interpretation": "Fail to reject independence null (p=0.2334). Not proof of absence of clustering.",
+      "conditional_coverage_lr": 1.6367,
+      "conditional_coverage_pvalue": 0.4412,
+      "conditional_coverage_interpretation": "Fail to reject conditional coverage null (p=0.4412).",
+      "es_z2_stat": -0.0668,
+      "es_z2_pvalue": 0.34,
+      "es_tail_observations": 46,
+      "es_expected_tail_loss": 0.01758,
+      "es_realized_tail_loss": 0.02,
+      "es_null_hypothesis": "H0: E[Z2] = 0 (correctly calibrated ES) vs H1: E[Z2] < 0 (under-estimated tail risk).",
+      "es_calibration_method": "one_sided_bootstrap_z2_reference",
+      "es_bootstrap_resamples": 400,
+      "es_bootstrap_seed": 42,
+      "es_interpretation": "Fail to reject ES adequacy null (bootstrap p=0.3400). Raw Z2 near zero is NOT proof of ES correctness.",
+      "es_note": "Acerbi-Szekely (2014) Z2 statistic calibrated via centered moving-block bootstrap (block=5). Separate from VaR backtesting; NOT a regulatory compliance certification.",
+      "low_power_warning": null,
+      "recent_exceptions": [
+        {
+          "date": "2026-02-12",
+          "loss": 0.030091,
+          "var_threshold": 0.013962,
+          "es_threshold": 0.017457
+        },
+        {
+          "date": "2026-02-13",
+          "loss": 0.016112,
+          "var_threshold": 0.014425,
+          "es_threshold": 0.018007
+        },
+        {
+          "date": "2026-02-24",
+          "loss": 0.020505,
+          "var_threshold": 0.014434,
+          "es_threshold": 0.018031
+        },
+        {
+          "date": "2026-03-11",
+          "loss": 0.014743,
+          "var_threshold": 0.014407,
+          "es_threshold": 0.018009
+        },
+        {
+          "date": "2026-03-19",
+          "loss": 0.031732,
+          "var_threshold": 0.014665,
+          "es_threshold": 0.018308
+        },
+        {
+          "date": "2026-03-27",
+          "loss": 0.018336,
+          "var_threshold": 0.015181,
+          "es_threshold": 0.018944
+        },
+        {
+          "date": "2026-04-13",
+          "loss": 0.017522,
+          "var_threshold": 0.015356,
+          "es_threshold": 0.019173
+        },
+        {
+          "date": "2026-04-22",
+          "loss": 0.015669,
+          "var_threshold": 0.014869,
+          "es_threshold": 0.018621
+        },
+        {
+          "date": "2026-04-24",
+          "loss": 0.02921,
+          "var_threshold": 0.015122,
+          "es_threshold": 0.018893
+        },
+        {
+          "date": "2026-05-12",
+          "loss": 0.023534,
+          "var_threshold": 0.015681,
+          "es_threshold": 0.019505
+        },
+        {
+          "date": "2026-06-03",
+          "loss": 0.026019,
+          "var_threshold": 0.015222,
+          "es_threshold": 0.018921
+        },
+        {
+          "date": "2026-06-19",
+          "loss": 0.028108,
+          "var_threshold": 0.015823,
+          "es_threshold": 0.019636
+        },
+        {
+          "date": "2026-06-23",
+          "loss": 0.021081,
+          "var_threshold": 0.016122,
+          "es_threshold": 0.020004
+        },
+        {
+          "date": "2026-06-30",
+          "loss": 0.016495,
+          "var_threshold": 0.016388,
+          "es_threshold": 0.020325
+        },
+        {
+          "date": "2026-09-09",
+          "loss": 0.022364,
+          "var_threshold": 0.017195,
+          "es_threshold": 0.021389
+        }
+      ]
+    },
+    "student_t": {
+      "confidence_level": 0.95,
+      "method": "student_t",
+      "observations": 983,
+      "train_window": 252,
+      "exception_count": 48,
+      "exception_rate": 0.0488,
+      "expected_rate": 0.05,
+      "expected_exceptions": 49.15,
+      "significance_level": 0.05,
+      "transition_counts": {
+        "n00": 890,
+        "n01": 44,
+        "n10": 44,
+        "n11": 4
+      },
+      "kupiec_lr_stat": 0.0285,
+      "kupiec_pvalue": 0.8659,
+      "kupiec_pass": true,
+      "kupiec_interpretation": "Fail to reject unconditional coverage null (p=0.8659). Not proof that the VaR model is correctly specified.",
+      "christoffersen_lr_ind": 1.0847,
+      "christoffersen_pvalue": 0.2976,
+      "christoffersen_interpretation": "Fail to reject independence null (p=0.2976). Not proof of absence of clustering.",
+      "conditional_coverage_lr": 1.1132,
+      "conditional_coverage_pvalue": 0.5731,
+      "conditional_coverage_interpretation": "Fail to reject conditional coverage null (p=0.5731).",
+      "es_z2_stat": 0.0099,
+      "es_z2_pvalue": 0.5275,
+      "es_tail_observations": 48,
+      "es_expected_tail_loss": 0.019577,
+      "es_realized_tail_loss": 0.019762,
+      "es_null_hypothesis": "H0: E[Z2] = 0 (correctly calibrated ES) vs H1: E[Z2] < 0 (under-estimated tail risk).",
+      "es_calibration_method": "one_sided_bootstrap_z2_reference",
+      "es_bootstrap_resamples": 400,
+      "es_bootstrap_seed": 42,
+      "es_interpretation": "Fail to reject ES adequacy null (bootstrap p=0.5275). Raw Z2 near zero is NOT proof of ES correctness.",
+      "es_note": "Acerbi-Szekely (2014) Z2 statistic calibrated via centered moving-block bootstrap (block=5). Separate from VaR backtesting; NOT a regulatory compliance certification.",
+      "low_power_warning": null,
+      "recent_exceptions": [
+        {
+          "date": "2026-02-12",
+          "loss": 0.030091,
+          "var_threshold": 0.0134,
+          "es_threshold": 0.018891
+        },
+        {
+          "date": "2026-02-13",
+          "loss": 0.016112,
+          "var_threshold": 0.013711,
+          "es_threshold": 0.019752
+        },
+        {
+          "date": "2026-02-24",
+          "loss": 0.020505,
+          "var_threshold": 0.013682,
+          "es_threshold": 0.019492
+        },
+        {
+          "date": "2026-03-11",
+          "loss": 0.014743,
+          "var_threshold": 0.013644,
+          "es_threshold": 0.020081
+        },
+        {
+          "date": "2026-03-19",
+          "loss": 0.031732,
+          "var_threshold": 0.013958,
+          "es_threshold": 0.0197
+        },
+        {
+          "date": "2026-03-27",
+          "loss": 0.018336,
+          "var_threshold": 0.01433,
+          "es_threshold": 0.020502
+        },
+        {
+          "date": "2026-04-13",
+          "loss": 0.017522,
+          "var_threshold": 0.017307,
+          "es_threshold": 0.023504
+        },
+        {
+          "date": "2026-04-22",
+          "loss": 0.015669,
+          "var_threshold": 0.014156,
+          "es_threshold": 0.019679
+        },
+        {
+          "date": "2026-04-24",
+          "loss": 0.02921,
+          "var_threshold": 0.014408,
+          "es_threshold": 0.019774
+        },
+        {
+          "date": "2026-05-12",
+          "loss": 0.023534,
+          "var_threshold": 0.014835,
+          "es_threshold": 0.021294
+        },
+        {
+          "date": "2026-06-03",
+          "loss": 0.026019,
+          "var_threshold": 0.014643,
+          "es_threshold": 0.020947
+        },
+        {
+          "date": "2026-06-19",
+          "loss": 0.028108,
+          "var_threshold": 0.015288,
+          "es_threshold": 0.021752
+        },
+        {
+          "date": "2026-06-23",
+          "loss": 0.021081,
+          "var_threshold": 0.015473,
+          "es_threshold": 0.022662
+        },
+        {
+          "date": "2026-06-30",
+          "loss": 0.016495,
+          "var_threshold": 0.015755,
+          "es_threshold": 0.023049
+        },
+        {
+          "date": "2026-09-09",
+          "loss": 0.022364,
+          "var_threshold": 0.016812,
+          "es_threshold": 0.02492
+        }
+      ]
+    },
+    "ewma": {
+      "confidence_level": 0.95,
+      "method": "ewma",
+      "observations": 983,
+      "train_window": 252,
+      "exception_count": 45,
+      "exception_rate": 0.0458,
+      "expected_rate": 0.05,
+      "expected_exceptions": 49.15,
+      "significance_level": 0.05,
+      "transition_counts": {
+        "n00": 895,
+        "n01": 42,
+        "n10": 42,
+        "n11": 3
+      },
+      "kupiec_lr_stat": 0.3791,
+      "kupiec_pvalue": 0.5381,
+      "kupiec_pass": true,
+      "kupiec_interpretation": "Fail to reject unconditional coverage null (p=0.5381). Not proof that the VaR model is correctly specified.",
+      "christoffersen_lr_ind": 0.4158,
+      "christoffersen_pvalue": 0.5191,
+      "christoffersen_interpretation": "Fail to reject independence null (p=0.5191). Not proof of absence of clustering.",
+      "conditional_coverage_lr": 0.7949,
+      "conditional_coverage_pvalue": 0.672,
+      "conditional_coverage_interpretation": "Fail to reject conditional coverage null (p=0.6720).",
+      "es_z2_stat": -0.0386,
+      "es_z2_pvalue": 0.4075,
+      "es_tail_observations": 45,
+      "es_expected_tail_loss": 0.017429,
+      "es_realized_tail_loss": 0.019617,
+      "es_null_hypothesis": "H0: E[Z2] = 0 (correctly calibrated ES) vs H1: E[Z2] < 0 (under-estimated tail risk).",
+      "es_calibration_method": "one_sided_bootstrap_z2_reference",
+      "es_bootstrap_resamples": 400,
+      "es_bootstrap_seed": 42,
+      "es_interpretation": "Fail to reject ES adequacy null (bootstrap p=0.4075). Raw Z2 near zero is NOT proof of ES correctness.",
+      "es_note": "Acerbi-Szekely (2014) Z2 statistic calibrated via centered moving-block bootstrap (block=5). Separate from VaR backtesting; NOT a regulatory compliance certification.",
+      "low_power_warning": null,
+      "recent_exceptions": [
+        {
+          "date": "2025-07-11",
+          "loss": 0.016414,
+          "var_threshold": 0.011339,
+          "es_threshold": 0.014219
+        },
+        {
+          "date": "2025-08-28",
+          "loss": 0.012308,
+          "var_threshold": 0.012213,
+          "es_threshold": 0.015315
+        },
+        {
+          "date": "2025-09-22",
+          "loss": 0.016033,
+          "var_threshold": 0.010792,
+          "es_threshold": 0.013534
+        },
+        {
+          "date": "2026-01-05",
+          "loss": 0.014479,
+          "var_threshold": 0.009515,
+          "es_threshold": 0.011932
+        },
+        {
+          "date": "2026-01-08",
+          "loss": 0.015372,
+          "var_threshold": 0.011038,
+          "es_threshold": 0.013842
+        },
+        {
+          "date": "2026-02-04",
+          "loss": 0.027984,
+          "var_threshold": 0.013631,
+          "es_threshold": 0.017094
+        },
+        {
+          "date": "2026-02-12",
+          "loss": 0.030091,
+          "var_threshold": 0.01567,
+          "es_threshold": 0.01965
+        },
+        {
+          "date": "2026-02-24",
+          "loss": 0.020505,
+          "var_threshold": 0.017245,
+          "es_threshold": 0.021626
+        },
+        {
+          "date": "2026-03-19",
+          "loss": 0.031732,
+          "var_threshold": 0.015739,
+          "es_threshold": 0.019738
+        },
+        {
+          "date": "2026-04-24",
+          "loss": 0.02921,
+          "var_threshold": 0.020402,
+          "es_threshold": 0.025585
+        },
+        {
+          "date": "2026-05-12",
+          "loss": 0.023534,
+          "var_threshold": 0.018753,
+          "es_threshold": 0.023517
+        },
+        {
+          "date": "2026-06-03",
+          "loss": 0.026019,
+          "var_threshold": 0.019776,
+          "es_threshold": 0.024801
+        },
+        {
+          "date": "2026-06-19",
+          "loss": 0.028108,
+          "var_threshold": 0.018751,
+          "es_threshold": 0.023514
+        },
+        {
+          "date": "2026-06-23",
+          "loss": 0.021081,
+          "var_threshold": 0.021022,
+          "es_threshold": 0.026362
+        },
+        {
+          "date": "2026-09-09",
+          "loss": 0.022364,
+          "var_threshold": 0.015761,
+          "es_threshold": 0.019765
+        }
+      ]
+    }
+  },
+  "bootstrap_sensitivity": {
+    "block_5": {
+      "method": "moving_block_bootstrap",
+      "block_length": 5,
+      "resamples": 300,
+      "sample_size": 1235,
+      "confidence_level": 0.95,
+      "seed": 42,
+      "annualized_vol_ci": [
+        0.142334,
+        0.161072
+      ],
+      "var_95_ci": [
+        0.01392,
+        0.016533
+      ],
+      "cvar_95_ci": [
+        0.019351,
+        0.023438
+      ],
+      "max_drawdown_ci": [
+        -0.532739,
+        -0.159572
+      ],
+      "limitations": "Moving-block bootstrap assumes approximate weak stationarity; cannot capture unseen regime shifts."
+    },
+    "block_10": {
+      "method": "moving_block_bootstrap",
+      "block_length": 10,
+      "resamples": 300,
+      "sample_size": 1235,
+      "confidence_level": 0.95,
+      "seed": 42,
+      "annualized_vol_ci": [
+        0.142163,
+        0.160897
+      ],
+      "var_95_ci": [
+        0.01392,
+        0.016438
+      ],
+      "cvar_95_ci": [
+        0.019142,
+        0.022882
+      ],
+      "max_drawdown_ci": [
+        -0.543748,
+        -0.175511
+      ],
+      "limitations": "Moving-block bootstrap assumes approximate weak stationarity; cannot capture unseen regime shifts."
+    },
+    "block_20": {
+      "method": "moving_block_bootstrap",
+      "block_length": 20,
+      "resamples": 300,
+      "sample_size": 1235,
+      "confidence_level": 0.95,
+      "seed": 42,
+      "annualized_vol_ci": [
+        0.140413,
+        0.161842
+      ],
+      "var_95_ci": [
+        0.013831,
+        0.016589
+      ],
+      "cvar_95_ci": [
+        0.018774,
+        0.023433
+      ],
+      "max_drawdown_ci": [
+        -0.541043,
+        -0.164502
+      ],
+      "limitations": "Moving-block bootstrap assumes approximate weak stationarity; cannot capture unseen regime shifts."
+    }
+  },
+  "stress_tests": {
+    "historical_scenarios": [
+      {
+        "label": "Worst Observed 20-Session Window",
+        "window_sessions": 20,
+        "start_date": "2026-02-04",
+        "end_date": "2026-03-04",
+        "portfolio_return": -0.126717,
+        "cumulative_loss": 0.126717,
+        "worst_session_loss": 0.030091,
+        "recovery_sessions": null,
+        "asset_contributions": {
+          "RELIANCE": {
+            "asset_return": -0.064087,
+            "portfolio_contribution": -0.01442
+          },
+          "HDFCBANK": {
+            "asset_return": -0.084379,
+            "portfolio_contribution": -0.018985
+          },
+          "INFY": {
+            "asset_return": -0.210507,
+            "portfolio_contribution": -0.047364
+          },
+          "TCS": {
+            "asset_return": -0.197656,
+            "portfolio_contribution": -0.044473
+          }
+        },
+        "source": "actual_observed_yahoo_finance_returns",
+        "note": "Backward-looking observed loss window; NOT a forecast."
+      },
+      {
+        "label": "Worst Observed 60-Session Window",
+        "window_sessions": 60,
+        "start_date": "2026-01-01",
+        "end_date": "2026-03-30",
+        "portfolio_return": -0.198714,
+        "cumulative_loss": 0.198714,
+        "worst_session_loss": 0.031732,
+        "recovery_sessions": null,
+        "asset_contributions": {
+          "RELIANCE": {
+            "asset_return": -0.144231,
+            "portfolio_contribution": -0.032452
+          },
+          "HDFCBANK": {
+            "asset_return": -0.261955,
+            "portfolio_contribution": -0.05894
+          },
+          "INFY": {
+            "asset_return": -0.225826,
+            "portfolio_contribution": -0.050811
+          },
+          "TCS": {
+            "asset_return": -0.250895,
+            "portfolio_contribution": -0.056451
+          }
+        },
+        "source": "actual_observed_yahoo_finance_returns",
+        "note": "Backward-looking observed loss window; NOT a forecast."
+      }
+    ],
+    "hypothetical_scenarios": [
+      {
+        "name": "Broad Equity Sell-off (-20%)",
+        "portfolio_pnl_pct": -0.18,
+        "portfolio_loss_pct": 0.18,
+        "asset_contributions": {
+          "RELIANCE": -0.045,
+          "HDFCBANK": -0.045,
+          "INFY": -0.045,
+          "TCS": -0.045
+        },
+        "assumptions": {
+          "name": "Broad Equity Sell-off (-20%)",
+          "broad_equity_shock": -0.2,
+          "sector_shocks": {},
+          "ticker_shocks": {},
+          "interest_rate_bps": 0.0,
+          "fx_shock_pct": 0.0
+        },
+        "probability_assigned": null,
+        "note": "Deterministic hypothetical scenario \u2014 NO probability implied."
+      },
+      {
+        "name": "Banking & Financial Stress (-25% Financials, -10% Broad)",
+        "portfolio_pnl_pct": -0.12375,
+        "portfolio_loss_pct": 0.12375,
+        "asset_contributions": {
+          "RELIANCE": -0.0225,
+          "HDFCBANK": -0.05625,
+          "INFY": -0.0225,
+          "TCS": -0.0225
+        },
+        "assumptions": {
+          "name": "Banking & Financial Stress (-25% Financials, -10% Broad)",
+          "broad_equity_shock": -0.1,
+          "sector_shocks": {
+            "Financial Services": -0.25
+          },
+          "ticker_shocks": {},
+          "interest_rate_bps": 0.0,
+          "fx_shock_pct": 0.0
+        },
+        "probability_assigned": null,
+        "note": "Deterministic hypothetical scenario \u2014 NO probability implied."
+      },
+      {
+        "name": "IT Export Shock (-18% IT, +5% FX)",
+        "portfolio_pnl_pct": -0.081,
+        "portfolio_loss_pct": 0.081,
+        "asset_contributions": {
+          "RELIANCE": 0.0,
+          "HDFCBANK": 0.0,
+          "INFY": -0.0405,
+          "TCS": -0.0405
+        },
+        "assumptions": {
+          "name": "IT Export Shock (-18% IT, +5% FX)",
+          "broad_equity_shock": 0.0,
+          "sector_shocks": {
+            "Information Technology": -0.18
+          },
+          "ticker_shocks": {},
+          "interest_rate_bps": 0.0,
+          "fx_shock_pct": 0.05
+        },
+        "probability_assigned": null,
+        "note": "Deterministic hypothetical scenario \u2014 NO probability implied."
+      },
+      {
+        "name": "Rate Spike (+200 bps, -12% Broad)",
+        "portfolio_pnl_pct": -0.108,
+        "portfolio_loss_pct": 0.108,
+        "asset_contributions": {
+          "RELIANCE": -0.027,
+          "HDFCBANK": -0.027,
+          "INFY": -0.027,
+          "TCS": -0.027
+        },
+        "assumptions": {
+          "name": "Rate Spike (+200 bps, -12% Broad)",
+          "broad_equity_shock": -0.12,
+          "sector_shocks": {},
+          "ticker_shocks": {},
+          "interest_rate_bps": 200.0,
+          "fx_shock_pct": 0.0
+        },
+        "probability_assigned": null,
+        "note": "Deterministic hypothetical scenario \u2014 NO probability implied."
+      }
+    ],
+    "reverse_stress_test": {
+      "target_portfolio_loss": 0.2,
+      "total_equity_exposure": 0.9,
+      "required_uniform_equity_shock": -0.222222,
+      "feasible": true,
+      "note": "A uniform -22.2% drop across all risky holdings generates a 20.0% portfolio loss (cash absorbs zero shock)."
+    },
+    "disclaimer": "All stress scenarios are deterministic calculations, NOT probabilistic forecasts."
+  }
+}

@@ -19,6 +19,7 @@ from app.forecasting.models import MODELS
 from app.rag.schemas import RAGAskRequest, RAGAskResponse
 from app.rag.service import FinancialRAGService
 from app.research.api import router as research_router
+from app.risk_intelligence.api import router as risk_router
 from app.schemas.analysis import AnalysisResult, AnalyzeRequest
 from app.services.analysis import analyze
 from app.services.storage import AnalysisStore
@@ -39,6 +40,7 @@ app.add_middleware(
 app.include_router(research_router)
 app.include_router(financial_router)
 app.include_router(forecast_router)
+app.include_router(risk_router)
 capacity = threading.BoundedSemaphore(4)
 
 

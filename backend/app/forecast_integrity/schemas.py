@@ -111,6 +111,7 @@ class DieboldMarianoResult(BaseModel):
     n: int
     horizon: int
     mean_loss_diff: float
+    improvement_ci_95: list[float] | None = None
     dm_stat: float | None = None
     p_value: float | None = None
     holm_adjusted_p_value: float | None = None
@@ -140,6 +141,7 @@ class ModelComparisonRow(BaseModel):
     interval_metrics: IntervalMetrics | None = None
     dm_test: DieboldMarianoResult | None = None
     diagnostics: DiagnosticReport | None = None
+    calibration_comparison: list[dict[str, Any]] = Field(default_factory=list)
     regimes: list[RegimePerformance] = Field(default_factory=list)
 
 
@@ -176,11 +178,11 @@ class ForecastValidateRequest(BaseModel):
     target: TargetType = "adjusted_price"
     horizon: Horizon = 5
     validation_mode: ValidationMode = "expanding"
-    period: Literal["1y", "2y", "5y"] = "2y"
+    period: Literal["1y", "2y", "5y"] = "5y"
     rolling_window: int | None = Field(default=160, ge=60, le=1000)
     models: list[str] = Field(default_factory=list, max_length=8)
     seasonal_period: int | None = Field(default=None, ge=2, le=60)
-    max_origins: int = Field(default=24, ge=4, le=80)
+    max_origins: int = Field(default=120, ge=4, le=300)
 
     @field_validator("ticker")
     @classmethod
@@ -206,7 +208,8 @@ class ForecastRunRequest(BaseModel):
 
 class ForecastValidationResponse(BaseModel):
     run_id: str
-    code_version: str = "phase3-1.0.0"
+    code_version: str = "phase3.1-1.0.0"
+    calendar_version: str = "nse-cal-2024-2027-v1"
     ticker: str
     exchange: str
     target: TargetType
@@ -223,6 +226,13 @@ class ForecastValidationResponse(BaseModel):
     model_results: list[ModelComparisonRow] = Field(default_factory=list)
     sample_origins: list[ForecastOriginPoint] = Field(default_factory=list)
     forward_forecast: list[LiveForecastPoint] = Field(default_factory=list)
+    corporate_action_warnings: list[str] = Field(default_factory=list)
+    corporate_action_metadata: dict[str, Any] = Field(default_factory=dict)
+    data_adjustment_note: str = (
+        "Uses Yahoo Finance split-and-dividend adjusted closing prices (retroactively adjusted, "
+        "NOT exchange-certified point-in-time ticks)."
+    )
+    sample_size_warning: str | None = None
     limitations: list[str] = Field(default_factory=list)
     generated_at: str
     llm_used: bool = False
