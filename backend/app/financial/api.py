@@ -1,9 +1,11 @@
 """Typed FastAPI router for Phase 2 Financial Intelligence & Deterministic Claim Verification."""
 
+import hmac
+import os
 from functools import lru_cache
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 
 from app.financial.claims import verify_claim
 from app.financial.formulas import (
@@ -420,6 +422,12 @@ def verify_financial_claim(
 # --- Phase 2.1: Human Fact Review & Immutable Audit Trail ---
 
 
+def _review_auth_mode() -> str:
+    return (
+        "token_protected" if os.getenv("FINQUANT_REVIEW_API_KEY") else "development_unauthenticated"
+    )
+
+
 @router.get("/financial/review/queue")
 def get_review_queue(
     ticker: str | None = None,
@@ -443,6 +451,7 @@ def get_review_queue(
                 "table_or_section": f.table_title or f.source_section,
             }
         )
+    auth_mode = _review_auth_mode()
     return {
         "total": len(facts),
         "returned": len(items),
@@ -453,6 +462,12 @@ def get_review_queue(
             if f.review_status
             in {"human_rejected", "flagged_ambiguous_unit", "flagged_incorrect_period"}
         ),
+        "auth_mode": auth_mode,
+        "auth_notice": (
+            "Protected by FINQUANT_REVIEW_API_KEY (X-Review-Key header)."
+            if auth_mode == "token_protected"
+            else "Restricted development functionality: no multi-user authentication configured."
+        ),
         "items": items,
     }
 
@@ -461,9 +476,21 @@ def get_review_queue(
 def submit_fact_review(
     fact_id: str,
     req: FactReviewRequest,
+    response: Response,
+    x_review_key: str | None = Header(default=None, alias="X-Review-Key"),
     store: FinancialFactStore = Depends(get_fact_store),
 ):
     """Record an immutable human review decision WITHOUT overwriting raw extracted data."""
+    expected_key = os.getenv("FINQUANT_REVIEW_API_KEY")
+    if expected_key:
+        if not x_review_key or not hmac.compare_digest(x_review_key, expected_key):
+            raise HTTPException(
+                status_code=401,
+                detail="Unauthorized review submission: valid X-Review-Key header required.",
+            )
+        response.headers["X-FinQuant-Review-Mode"] = "token-protected"
+    else:
+        response.headers["X-FinQuant-Review-Mode"] = "development-unauthenticated"
     if req.action == "correct_value" and not req.corrected_raw_value:
         raise HTTPException(status_code=400, detail="correct_value requires corrected_raw_value.")
     if req.action == "correct_metric" and not req.corrected_metric:

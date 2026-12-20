@@ -3,6 +3,7 @@ import type {
   AssetRiskResponse,
   ClaimVerifyResponse,
   CompanyOverviewResponse,
+  DashboardSummaryResponse,
   FactReviewAction,
   FactReviewQueueItem,
   FactReviewRecord,
@@ -20,10 +21,12 @@ import type {
   IndiaSearchResponse,
   PortfolioHoldingInput,
   PortfolioRiskResponse,
+  PersistedReportSummary,
   RAGResponse,
   RAGStatus,
   RebalanceComparisonItem,
   RetrievalStrategy,
+  RuntimeCapabilities,
   UnifiedResearchReport,
   VaRBacktestResult,
 } from '../types'
@@ -229,9 +232,23 @@ export const comparePortfolioRebalancing = (payload: {
     body: JSON.stringify(payload),
   })
 
-// --- Phase 5: Unified Research Platform ---
+// --- Phase 5 / 5.1: Unified Research Platform ---
+export const getPlatformDashboardSummary = () =>
+  requestJson<DashboardSummaryResponse>('/api/platform/dashboard/summary')
+
+export const getPlatformRuntimeCapabilities = () =>
+  requestJson<RuntimeCapabilities>('/api/platform/runtime-capabilities')
+
 export const getPlatformCompanyOverview = (ticker: string) =>
   requestJson<CompanyOverviewResponse>(`/api/platform/companies/${encodeURIComponent(ticker)}/overview`)
+
+export const listUnifiedReports = (ticker?: string) =>
+  requestJson<{total: number; reports: PersistedReportSummary[]}>(
+    `/api/platform/reports${ticker ? `?ticker=${encodeURIComponent(ticker)}` : ''}`,
+  )
+
+export const getUnifiedReport = (researchId: string) =>
+  requestJson<UnifiedResearchReport>(`/api/platform/reports/${encodeURIComponent(researchId)}`)
 
 export const generateUnifiedReport = (payload: {
   ticker: string
@@ -239,6 +256,8 @@ export const generateUnifiedReport = (payload: {
   comparison_year: string
   basis: 'consolidated' | 'standalone'
   claims_to_verify?: string[]
+  forecast_run_ids?: string[]
+  risk_analysis_ids?: string[]
 }) =>
   requestJson<UnifiedResearchReport>('/api/platform/reports/generate', {
     method: 'POST',

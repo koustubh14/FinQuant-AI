@@ -101,3 +101,40 @@ class ResearchReportStore:
             }
             for r in rows
         ]
+
+    def verify_reproducibility(
+        self,
+        research_id: str,
+        *,
+        forecast_store=None,
+        risk_store=None,
+    ) -> dict | None:
+        report = self.get(research_id)
+        if report is None:
+            return None
+        checks: dict[str, str] = {}
+        for rid in report.context.forecast_run_ids:
+            if rid.startswith("snapshot:"):
+                checks[rid] = "snapshot_file"
+            elif forecast_store is not None and forecast_store.get(rid) is not None:
+                checks[rid] = "retrievable"
+            else:
+                checks[rid] = "unavailable"
+        for aid in report.context.risk_analysis_ids:
+            if aid.startswith("snapshot:"):
+                checks[aid] = "snapshot_file"
+            elif risk_store is not None and risk_store.get(aid) is not None:
+                checks[aid] = "retrievable"
+            else:
+                checks[aid] = "unavailable"
+        all_ok = all(v != "unavailable" for v in checks.values())
+        return {
+            "research_id": research_id,
+            "content_sha256": report.content_sha256,
+            "report_sha256": report.report_sha256,
+            "report_template_version": report.context.report_template_version,
+            "formula_versions_count": len(report.context.formula_versions),
+            "upstream_checks": checks,
+            "reproducible": all_ok,
+            "status": "SNAPSHOT_VERIFIED" if all_ok and checks else report.reproducibility_status,
+        }

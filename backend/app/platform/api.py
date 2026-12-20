@@ -1,9 +1,10 @@
-"""Typed FastAPI router for Phase 5 Unified Research & Decision Intelligence Platform."""
+"""Typed FastAPI router for Phase 5/5.1 Unified Research & Decision Intelligence Platform."""
 
+import re
 from functools import lru_cache
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse
 
 from app.financial.api import get_fact_store
 from app.financial.store import FinancialFactStore
@@ -13,8 +14,16 @@ from app.platform.report_engine import (
     PLATFORM_VERSION,
     assemble_research_report,
     build_company_overview,
+    build_dashboard_summary,
+    get_runtime_capabilities,
+    render_report_csv,
+    render_report_html,
 )
-from app.platform.schemas import UnifiedReportRequest, UnifiedResearchReport
+from app.platform.schemas import (
+    DashboardSummaryResponse,
+    UnifiedReportRequest,
+    UnifiedResearchReport,
+)
 from app.platform.store import DEFAULT_PLATFORM_DB, ResearchReportStore
 from app.research.api import research_index
 from app.research.registry import load_companies
@@ -31,12 +40,16 @@ def get_report_store() -> ResearchReportStore:
 
 @router.get("/status")
 def platform_status(rstore: ResearchReportStore = Depends(get_report_store)):
+    caps = get_runtime_capabilities()
     return {
         "status": "ok",
-        "phase": "phase-5-unified-research-platform",
+        "phase": "phase-5.1-product-readiness",
         "version": PLATFORM_VERSION,
         "zero_cost_compliant": True,
         "llm_used": False,
+        "runtime_environment": caps["runtime_environment"],
+        "persistence_enabled": caps["persistence_enabled"],
+        "review_auth_mode": caps["review_auth_mode"],
         "coding_model_vs_runtime": (
             "An AI coding assistant was used during software development only; "
             "at application runtime FinQuant-AI executes zero LLM/API calls."
@@ -47,10 +60,30 @@ def platform_status(rstore: ResearchReportStore = Depends(get_report_store)):
             "claim_verification (Phase 2/2.1)",
             "forecast_integrity (Phase 3/3.1)",
             "risk_intelligence (Phase 4/4.1)",
-            "unified_report_engine (Phase 5)",
+            "unified_report_engine (Phase 5/5.1)",
         ],
         "persisted_reports_count": len(rstore.list_reports(limit=100)),
     }
+
+
+@router.get("/runtime-capabilities")
+def platform_runtime_capabilities():
+    return get_runtime_capabilities()
+
+
+@router.get("/dashboard/summary", response_model=DashboardSummaryResponse)
+def platform_dashboard_summary(
+    ridx=Depends(research_index),
+    fstore: FinancialFactStore = Depends(get_fact_store),
+    fcstore: ForecastAuditStore = Depends(get_forecast_store),
+    rkstore: RiskAuditStore = Depends(get_risk_store),
+):
+    return build_dashboard_summary(
+        research_idx=ridx,
+        fact_store=fstore,
+        forecast_store=fcstore,
+        risk_store=rkstore,
+    )
 
 
 @router.get("/companies")
@@ -137,6 +170,23 @@ def get_report(
     return report
 
 
+@router.get("/reports/{research_id}/reproducibility")
+def get_report_reproducibility(
+    research_id: str,
+    fcstore: ForecastAuditStore = Depends(get_forecast_store),
+    rkstore: RiskAuditStore = Depends(get_risk_store),
+    rstore: ResearchReportStore = Depends(get_report_store),
+):
+    res = rstore.verify_reproducibility(research_id, forecast_store=fcstore, risk_store=rkstore)
+    if res is None:
+        raise HTTPException(status_code=404, detail=f"Report ID not found: {research_id}")
+    return res
+
+
+def _safe_filename(stem: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_.-]", "_", stem)[:80]
+
+
 @router.get("/reports/{research_id}/markdown", response_class=PlainTextResponse)
 def get_report_markdown(
     research_id: str,
@@ -145,4 +195,36 @@ def get_report_markdown(
     report = rstore.get(research_id)
     if report is None:
         raise HTTPException(status_code=404, detail=f"Report ID not found: {research_id}")
-    return report.markdown
+    return PlainTextResponse(
+        content=report.markdown,
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{_safe_filename(research_id)}.md"'},
+    )
+
+
+@router.get("/reports/{research_id}/csv")
+def get_report_csv(
+    research_id: str,
+    rstore: ResearchReportStore = Depends(get_report_store),
+):
+    report = rstore.get(research_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail=f"Report ID not found: {research_id}")
+    return PlainTextResponse(
+        content=render_report_csv(report),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{_safe_filename(research_id)}.csv"'
+        },
+    )
+
+
+@router.get("/reports/{research_id}/html", response_class=HTMLResponse)
+def get_report_html(
+    research_id: str,
+    rstore: ResearchReportStore = Depends(get_report_store),
+):
+    report = rstore.get(research_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail=f"Report ID not found: {research_id}")
+    return HTMLResponse(content=render_report_html(report))
