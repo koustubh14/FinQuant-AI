@@ -16,6 +16,7 @@ from app.data.market_data import YahooProvider
 from app.financial.api import router as financial_router
 from app.forecast_integrity.api import router as forecast_router
 from app.forecasting.models import MODELS
+from app.markets.api import router as markets_router
 from app.platform.api import router as platform_router
 from app.rag.schemas import RAGAskRequest, RAGAskResponse
 from app.rag.service import FinancialRAGService
@@ -43,6 +44,7 @@ app.include_router(financial_router)
 app.include_router(forecast_router)
 app.include_router(risk_router)
 app.include_router(platform_router)
+app.include_router(markets_router)
 capacity = threading.BoundedSemaphore(4)
 
 
@@ -67,6 +69,9 @@ def rag_service():
 async def request_log(request: Request, call_next):
     start = time.perf_counter()
     response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     logger.info(
         json.dumps(
             {
@@ -110,6 +115,22 @@ def health():
         "version": __version__,
         "ai_configured": bool(settings.gemini_api_key),
         "persistence_enabled": settings.persistence_enabled,
+    }
+
+
+@app.get("/api/ready")
+def ready():
+    from app.platform.report_engine import get_runtime_capabilities
+
+    caps = get_runtime_capabilities()
+    facts_ok = bool(caps["artifacts_present"].get("facts_snapshot_json"))
+    return {
+        "ready": facts_ok,
+        "status": "ready" if facts_ok else "degraded",
+        "runtime_environment": caps["runtime_environment"],
+        "persistence_enabled": caps["persistence_enabled"],
+        "review_auth_mode": caps["review_auth_mode"],
+        "artifacts_present": caps["artifacts_present"],
     }
 
 
