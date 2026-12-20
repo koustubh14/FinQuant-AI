@@ -9,6 +9,9 @@ import type {
   FinancialMetricsResponse,
   FinancialStatementResponse,
   FinancialStatementType,
+  ForecastTargetType,
+  ForecastValidationMode,
+  ForecastValidationResponse,
   IndiaCompany,
   IndiaCorpusStatus,
   IndiaDocument,
@@ -131,3 +134,20 @@ export const submitFactReview = (
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify(payload),
   })
+
+// --- Phase 3: Forecast Integrity & Honest Statistical Validation ---
+export const validateForecastIntegrity = (payload: {
+  ticker: string
+  target: ForecastTargetType
+  horizon: 1 | 5 | 20 | 60
+  validation_mode: ForecastValidationMode
+  period: '1y' | '2y' | '5y'
+}) =>
+  requestJson<ForecastValidationResponse>('/api/forecast/validate', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload),
+  })
+
+export const getLatestForecastEvaluation = (ticker: string) =>
+  requestJson<ForecastValidationResponse>(`/api/forecast/evaluation/${encodeURIComponent(ticker)}`)

@@ -490,6 +490,54 @@ Added **`FinancialIntelligenceWorkspace.tsx`** (`#financial-intelligence`) with 
   - `32/32` independent `Decimal` formula checks matched exactly.
   - `32/32` hardened claim-verification checks across all 6 verdicts (`SUPPORTED`, `CONTRADICTED`, `PARTIALLY_SUPPORTED`, `INSUFFICIENT_EVIDENCE`, `NOT_COMPARABLE`, `INVALID_CLAIM`).
 
+## Phase 3: Forecast Integrity & Honest Statistical Validation
+
+Built as a separate, CPU-only, **₹0 recurring-cost** subsystem under
+`backend/app/forecast_integrity/` (zero LLM calls, zero heavyweight deep-learning
+frameworks). Existing `/api/analyze`, `BUY/HOLD/SELL` logic, `/api/rag/*`,
+`/api/research/*`, and `/api/financial/*` remain untouched.
+
+### Architecture & Statistical Rigor
+
+- **Separate Forecast Targets:** `adjusted_price` (level), `log_return`, and `volatility` (20-session annualized realized volatility). Fundamental forecasts are strictly excluded.
+- **Horizons:** `1`, `5`, `20`, and `60` **trading days** (never conflated with calendar days).
+- **Point-in-Time Market Data Validation (`data_quality.py`):** Rejects duplicate timestamps, non-positive prices, future timestamps, and missing/NaN observations (no silent forward-fill); flags extreme jumps (`|log return| > 0.35`), large gaps (`≥5` business days), and stale series; records SHA-256 provenance.
+- **Baselines (`BASELINE_MODELS`):** `naive_random_walk`, `historical_mean`, `drift`, `seasonal_naive` (only when periodicity is justified), `hist_vol_baseline`.
+- **Candidate Models (`CANDIDATE_MODELS`):** `ar_bic` (AutoReg AR(p), train-only BIC), `arima_p10` (differenced ARIMA(p,1,0)), `ets_ses` (SciPy-optimized SES), `ets_holt` (Holt Linear Trend), `ridge_lags` (train-only scaler + Ridge(α=10)), `ewma_vol` (RiskMetrics λ=0.94).
+- **Walk-Forward Validation (`engine.py`):** `expanding`, `rolling`, and untouched chronological `holdout`. Strict zero-look-ahead: models, scalers, hyperparameters, residual intervals, and point-in-time market regimes (`high_vol`, `low_vol`, `rising`, `falling`, `sideways`) see only `[:origin]`.
+- **Metrics & Comparison (`metrics.py`, `diagnostics.py`):**
+  - Price: `MAE`, `RMSE`, `sMAPE`, `MASE`, `bias` · Return: `MAE`, `RMSE`, `directional_accuracy`, `mean_error`, baseline-relative improvement · Volatility: `MAE`, `RMSE`, `QLIKE` · Intervals: 80%/95% empirical coverage, width, Gneiting-Raftery Interval Score.
+  - **Diebold-Mariano test** with Newey-West/Bartlett HAC long-run variance for overlapping multi-step horizons + Harvey-Leybourne-Newbold (1997) finite-sample adjustment + **Holm-Bonferroni** multiple-comparison correction.
+  - Diagnostics: ACF (lags 1–10), **Ljung-Box Q-test**, **Engle ARCH-LM heteroskedasticity**, **Variance Ratio VR(2)**, **CUSUM structural break**, lag-1 error persistence.
+  - Explicit trust statuses: `BASELINE_ONLY`, `OUTPERFORMS_BASELINE`, `NO_DEMONSTRATED_EDGE`, `INSUFFICIENT_DATA`, `VALIDATION_FAILED`.
+
+### Actual Live NSE Benchmark (`backend/evaluations/reports/phase3_eval_report.json`)
+
+24 chronological expanding-window origins per instrument/target/horizon (`15.03s` total, ₹0 Yahoo Finance):
+
+| Instrument | Obs (Dates) | Price `h=1, 5, 20` | Log Return `h=5` | Volatility `h=5` | Naive `h=5` Price RMSE / 95% PI Cov |
+| --- | --- | --- | --- | --- | --- |
+| `RELIANCE.NS` | `496` (`2024-12-18..2026-12-18`) | **`NO_DEMONSTRATED_EDGE`** (3/3) | `NO_DEMONSTRATED_EDGE` | `OUTPERFORMS_BASELINE` | `42.08` / `91.7%` |
+| `HDFCBANK.NS` | `496` (`2024-12-18..2026-12-18`) | **`NO_DEMONSTRATED_EDGE`** (3/3) | `NO_DEMONSTRATED_EDGE` | `NO_DEMONSTRATED_EDGE` | `16.15` / `95.8%` |
+| `INFY.NS` | `496` (`2024-12-18..2026-12-18`) | **`NO_DEMONSTRATED_EDGE`** (3/3) | `NO_DEMONSTRATED_EDGE` | `OUTPERFORMS_BASELINE` | `56.78` / `91.7%` |
+| `TCS.NS` | `496` (`2024-12-18..2026-12-18`) | **`NO_DEMONSTRATED_EDGE`** (3/3) | `NO_DEMONSTRATED_EDGE` | `OUTPERFORMS_BASELINE` | `103.01` / `91.7%` |
+| `TMPV.NS`\* | `496` (`2024-12-18..2026-12-18`) | **`NO_DEMONSTRATED_EDGE`** (3/3) | `NO_DEMONSTRATED_EDGE` | `NO_DEMONSTRATED_EDGE` | `20.27` / `100.0%` |
+| `TMCV.NS`\* | `273` (`2025-11-12..2026-12-18`) | **`NO_DEMONSTRATED_EDGE`** (3/3) | `OUTPERFORMS_BASELINE` (`ar_bic`) | `NO_DEMONSTRATED_EDGE` | `21.42` / `95.8%` |
+
+\* *Corporate-action caveat:* `TMCV.NS` contains `273` post-demerger sessions only (small sample). Yahoo Finance maps continuous pre-demerger `INE155A01022` history onto `TMPV.NS`.
+
+### Phase 3 API Endpoints (`/api/forecast/*`) & Frontend
+
+- `GET /api/forecast/status` · `POST /api/forecast/run` · `POST /api/forecast/validate` · `GET /api/forecast/history/{ticker}` · `GET /api/forecast/evaluation/{ticker}` · `GET /api/forecast/baselines/{ticker}` · `GET /api/forecast/diagnostics/{ticker}`
+- Persisted append-only audit store: `data/forecast_audit.sqlite3` (gitignored).
+- Frontend workspace: **`ForecastIntegrityWorkspace.tsx`** (`#forecast-integrity`).
+
+### Local Phase 3 Command
+
+```powershell
+uv run python backend/scripts/evaluate_phase3.py
+```
+
 ## Disclaimer
 
 Research and education only. Results are uncertain, provider data is unaudited,

@@ -484,3 +484,121 @@ export interface FinancialCoverageResponse {
   missing_gaps: string[];
   last_extracted_at: string | null;
 }
+
+// --- Phase 3: Forecast Integrity & Honest Statistical Validation ---
+
+export type ForecastTargetType = 'adjusted_price' | 'log_return' | 'volatility';
+export type ForecastValidationMode = 'expanding' | 'rolling' | 'holdout';
+export type ModelTrustStatus =
+  | 'BASELINE_ONLY'
+  | 'OUTPERFORMS_BASELINE'
+  | 'NO_DEMONSTRATED_EDGE'
+  | 'INSUFFICIENT_DATA'
+  | 'VALIDATION_FAILED';
+
+export interface ForecastModelRow {
+  model: string;
+  is_baseline: boolean;
+  description: string;
+  trust_status: ModelTrustStatus;
+  price_metrics: { n: number; mae: number; rmse: number; smape: number | null; mase: number | null; bias: number } | null;
+  return_metrics: {
+    n: number;
+    mae: number;
+    rmse: number;
+    directional_accuracy: number;
+    mean_error: number;
+    baseline_relative_rmse_improvement: number | null;
+  } | null;
+  volatility_metrics: { n: number; mae: number; rmse: number; qlike: number | null } | null;
+  interval_metrics: {
+    n: number;
+    coverage_80: number;
+    coverage_95: number;
+    avg_width_80: number;
+    avg_width_95: number;
+    interval_score_80: number;
+    interval_score_95: number;
+    calibration_note: string;
+  } | null;
+  dm_test: {
+    model: string;
+    baseline: string;
+    n: number;
+    horizon: number;
+    mean_loss_diff: number;
+    dm_stat: number | null;
+    p_value: number | null;
+    holm_adjusted_p_value: number | null;
+    statistically_significant: boolean;
+    outperforms_baseline: boolean;
+    assumptions_note: string;
+  } | null;
+  diagnostics: {
+    n: number;
+    residual_mean: number;
+    residual_std: number;
+    ljung_box_q: number | null;
+    ljung_box_pvalue: number | null;
+    ljung_box_note: string;
+    arch_lm_pvalue: number | null;
+    heteroskedasticity_detected: boolean | null;
+    variance_ratio_q2: number | null;
+    stationarity_note: string;
+    cusum_max_abs: number | null;
+    structural_break_flag: boolean;
+    lag1_error_persistence: number | null;
+  } | null;
+  regimes: Array<{
+    regime: string;
+    n: number;
+    mae: number | null;
+    rmse: number | null;
+    baseline_rmse: number | null;
+    underpowered: boolean;
+    note: string;
+  }>;
+}
+
+export interface ForecastValidationResponse {
+  run_id: string;
+  code_version: string;
+  ticker: string;
+  exchange: string;
+  target: ForecastTargetType;
+  horizon: number;
+  validation_mode: ForecastValidationMode;
+  baseline_model: string;
+  overall_trust_status: ModelTrustStatus;
+  headline_conclusion: string;
+  evaluation_start: string | null;
+  evaluation_end: string | null;
+  origins_evaluated: number;
+  holdout_origins: number;
+  data_quality: {
+    valid: boolean;
+    observations: number;
+    start_date: string | null;
+    end_date: string | null;
+    duplicate_timestamps: number;
+    missing_observations: number;
+    holiday_or_short_gaps: number;
+    stale_days: number;
+    quality_flags: string[];
+    errors: string[];
+    provenance: { data_sha256: string; provider: string; adjustment_method: string } | null;
+  };
+  model_results: ForecastModelRow[];
+  forward_forecast: Array<{
+    step: number;
+    target_date_estimate: string;
+    predicted: number;
+    lower_80: number | null;
+    upper_80: number | null;
+    lower_95: number | null;
+    upper_95: number | null;
+  }>;
+  limitations: string[];
+  generated_at: string;
+  llm_used: boolean;
+}
