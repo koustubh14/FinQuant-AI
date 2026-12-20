@@ -16,6 +16,7 @@ from app.data.market_data import YahooProvider
 from app.financial.api import router as financial_router
 from app.forecast_integrity.api import router as forecast_router
 from app.forecasting.models import MODELS
+from app.platform.api import router as platform_router
 from app.rag.schemas import RAGAskRequest, RAGAskResponse
 from app.rag.service import FinancialRAGService
 from app.research.api import router as research_router
@@ -41,6 +42,7 @@ app.include_router(research_router)
 app.include_router(financial_router)
 app.include_router(forecast_router)
 app.include_router(risk_router)
+app.include_router(platform_router)
 capacity = threading.BoundedSemaphore(4)
 
 

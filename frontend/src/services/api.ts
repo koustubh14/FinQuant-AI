@@ -2,6 +2,7 @@ import type {
   Analysis,
   AssetRiskResponse,
   ClaimVerifyResponse,
+  CompanyOverviewResponse,
   FactReviewAction,
   FactReviewQueueItem,
   FactReviewRecord,
@@ -23,6 +24,7 @@ import type {
   RAGStatus,
   RebalanceComparisonItem,
   RetrievalStrategy,
+  UnifiedResearchReport,
   VaRBacktestResult,
 } from '../types'
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
@@ -222,6 +224,23 @@ export const comparePortfolioRebalancing = (payload: {
     comparisons: RebalanceComparisonItem[]
     warnings: string[]
   }>('/api/risk/portfolio/compare-rebalancing', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload),
+  })
+
+// --- Phase 5: Unified Research Platform ---
+export const getPlatformCompanyOverview = (ticker: string) =>
+  requestJson<CompanyOverviewResponse>(`/api/platform/companies/${encodeURIComponent(ticker)}/overview`)
+
+export const generateUnifiedReport = (payload: {
+  ticker: string
+  financial_year: string
+  comparison_year: string
+  basis: 'consolidated' | 'standalone'
+  claims_to_verify?: string[]
+}) =>
+  requestJson<UnifiedResearchReport>('/api/platform/reports/generate', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify(payload),

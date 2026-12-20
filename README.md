@@ -603,6 +603,31 @@ All existing Phase 1–3 endpoints and `BUY/HOLD/SELL` logic remain untouched.
 - **Bootstrap Block-Length Sensitivity (`block ∈ {5, 10, 20}`):** Portfolio vol 95% CIs remain stable (`[0.1423, 0.1611]`, `[0.1422, 0.1609]`, `[0.1404, 0.1618]`).
 - **Expanded Historical Stress Windows (`stress.py`):** Records `cumulative_loss`, `worst_session_loss`, and `recovery_sessions` (e.g., worst 60-session window `2026-01-01..2026-03-30`: `-19.87%`, worst day `-3.17%`, not yet recovered).
 
+## Phase 5: Unified Research & Decision Intelligence Platform
+
+Unifies Phases 1–4.1 behind one shared **`ResearchContext`** contract, one central
+company workspace, and a **deterministic 8-section Research Report Assembler**
+(`backend/app/platform/`, **`llm_used = false`**, **₹0 recurring runtime cost**).
+
+### Unified Architecture
+
+- **`ResearchContext` (`backend/app/platform/schemas.py`):** Common immutable identifier contract (`research_id`, `company_id`, `legal_issuer`, `ticker`, `exchange`, `isin`, `research_as_of_date`, `data_retrieved_at`, `reporting_period`, `selected_document_ids`, `source_manifest_version`, `financial_fact_snapshot_version`, `forecast_run_ids`, `risk_analysis_ids`, `configuration_version`).
+- **Explicit Capability States:** `AVAILABLE`, `PARTIALLY_AVAILABLE`, `MISSING_DATA`, `INACCESSIBLE`, `STALE`, `NOT_APPLICABLE`.
+- **8-Section Deterministic Report (`report_engine.py`):**
+  1. Company Profile & Corporate-Action Lineage (`TATAMOTORS_LEGACY` / `TMPV` / `TMCV` preserved)
+  2. Data Coverage & Source Freshness (accounting origins `domestic_indian_statutory` vs. `sec_form_20f`)
+  3. Financial Evidence & Claim Verification (citations + 6 deterministic verdicts)
+  4. Fundamental Analysis (exact `Decimal` metrics; banking-safe separation)
+  5. Forecast Integrity & Out-of-Sample Validation (latest run or Phase 3.1 snapshot)
+  6. Statistical Risk, Drawdowns & Backtesting (latest snapshot + Phase 4.1 rebalancing/backtest reference)
+  7. Missing Evidence, Data Gaps & Analytical Limitations
+  8. Provenance & Reproducibility Audit Trail (SHA-256 report digest)
+- **Immutable Report Store & APIs (`store.py`, `api.py`):** `data/research_reports.sqlite3` (gitignored); endpoints:
+  - `GET /api/platform/status` · `GET /api/platform/companies` · `GET /api/platform/companies/{ticker}/overview`
+  - `POST /api/platform/reports/generate` · `GET /api/platform/reports` · `GET /api/platform/reports/{research_id}` · `GET /api/platform/reports/{research_id}/markdown`
+- **Frontend (`UnifiedResearchWorkspace.tsx`):** Single company overview with explicit capability badges, cross-module jump links, live 8-section report generation, and one-click **Markdown** / **JSON** export.
+- **Coding Model vs. Runtime:** An AI coding assistant assisted during software development; at runtime, FinQuant-AI executes **zero LLM/API calls** with **₹0 recurring cost**.
+
 ## Disclaimer
 
 Research and education only. Results are uncertain, provider data is unaudited,

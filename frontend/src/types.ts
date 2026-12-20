@@ -715,6 +715,79 @@ export interface VaRBacktestResult {
   low_power_warning: string | null;
 }
 
+// --- Phase 5: Unified Research & Decision Intelligence Platform ---
+
+export type CapabilityState =
+  | 'AVAILABLE'
+  | 'PARTIALLY_AVAILABLE'
+  | 'MISSING_DATA'
+  | 'INACCESSIBLE'
+  | 'STALE'
+  | 'NOT_APPLICABLE';
+
+export interface ResearchContext {
+  research_id: string;
+  company_id: string;
+  legal_issuer: string;
+  ticker: string;
+  exchange: string;
+  isin: string | null;
+  research_as_of_date: string;
+  data_retrieved_at: string;
+  reporting_period: string;
+  selected_document_ids: string[];
+  source_manifest_version: string;
+  financial_fact_snapshot_version: string;
+  forecast_run_ids: string[];
+  risk_analysis_ids: string[];
+  configuration_version: string;
+}
+
+export interface CompanyOverviewResponse {
+  context: ResearchContext;
+  sector: string;
+  industry: string;
+  bse_code: string | null;
+  is_active: boolean;
+  predecessor_company_id: string | null;
+  valid_from: string | null;
+  valid_until: string | null;
+  corporate_events: Array<Record<string, unknown>>;
+  identity_note: string | null;
+  available_filings_count: number;
+  total_manifest_filings: number;
+  latest_reporting_period: string | null;
+  last_successful_ingestion: string | null;
+  capabilities: Array<{
+    module: string;
+    state: CapabilityState;
+    summary: string;
+    coverage_detail: Record<string, unknown>;
+  }>;
+  missing_data_notices: string[];
+  llm_used: boolean;
+}
+
+export interface UnifiedResearchReport {
+  research_id: string;
+  report_sha256: string;
+  context: ResearchContext;
+  executive_summary: string;
+  overall_completeness: CapabilityState;
+  sections: Array<{
+    number: number;
+    key: string;
+    title: string;
+    status: CapabilityState;
+    data: Record<string, unknown>;
+    warnings: string[];
+  }>;
+  markdown: string;
+  disclaimer: string;
+  llm_used: boolean;
+  generated_at: string;
+}
+
 export interface RebalanceComparisonItem {
   mode: string;
   implied_rebalancing_assumption: string;
