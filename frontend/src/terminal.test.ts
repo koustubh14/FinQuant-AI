@@ -13,6 +13,7 @@ describe('FinQuant Market Terminal core helpers', () => {
     expect(parseRoute('/research', '?ticker=infy')).toEqual({ page: 'research', ticker: 'INFY' })
     expect(parseRoute('/portfolio')).toEqual({ page: 'portfolio' })
     expect(parseRoute('/quant', '?ticker=tcs')).toEqual({ page: 'quant', ticker: 'TCS' })
+    expect(parseRoute('/quant-lab', '?ticker=infy')).toEqual({ page: 'quant', ticker: 'INFY' })
     expect(parseRoute('/pricing')).toEqual({ page: 'pricing' })
     expect(parseRoute('/account')).toEqual({ page: 'account' })
     expect(parseRoute('/legal/privacy')).toEqual({ page: 'legal', doc: 'privacy' })

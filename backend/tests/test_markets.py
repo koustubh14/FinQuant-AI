@@ -202,22 +202,21 @@ def test_vercel_json_spa_deep_link_routing():
     api_fn = cfg["services"]["api"]["functions"]["app/main.py"]
     assert api_fn["includeFiles"] == "app/*/data/**"
 
+    # Service-scoped SPA fallback inside services.web (required by Vercel Services for Vite SPAs)
+    web_svc = cfg["services"]["web"]
+    assert web_svc["rewrites"] == [{"source": "/(.*)", "destination": "/index.html"}]
+
     rewrites = cfg["rewrites"]
     sources = [r["source"] for r in rewrites]
     by_source = {r["source"]: r["destination"] for r in rewrites}
 
-    catch_all_idx = sources.index("/:path*")
+    catch_all_idx = sources.index("/(.*)")
     assert catch_all_idx == len(rewrites) - 1, "SPA catch-all must be the final rewrite rule"
-    assert by_source["/:path*"] == {"service": "web", "path": "/index.html"}
-    assert by_source["/"] == {"service": "web", "path": "/index.html"}
+    assert by_source["/(.*)"] == {"service": "web"}
 
-    # Backend API and docs routes must precede the SPA catch-all
+    # Backend API and docs routes must precede the catch-all with no /index.html top-level workaround
     for api_src in ("/api/:path*", "/docs", "/docs/:path*", "/redoc", "/openapi.json"):
         assert api_src in by_source, f"Missing backend rewrite for {api_src}"
         assert sources.index(api_src) < catch_all_idx
         assert by_source[api_src] == {"service": "api"}
-
-    # Static Vite assets must pass through to web without /index.html override
-    assert "/assets/:path*" in by_source
-    assert sources.index("/assets/:path*") < catch_all_idx
-    assert by_source["/assets/:path*"] == {"service": "web"}
+    assert all(r["destination"].get("path") != "/index.html" for r in rewrites)

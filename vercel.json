@@ -6,7 +6,13 @@
       "framework": "vite",
       "installCommand": "npm ci --ignore-scripts",
       "buildCommand": "npm run build",
-      "outputDirectory": "dist"
+      "outputDirectory": "dist",
+      "rewrites": [
+        {
+          "source": "/(.*)",
+          "destination": "/index.html"
+        }
+      ]
     },
     "api": {
       "root": "backend",
@@ -22,13 +28,41 @@
     }
   },
   "rewrites": [
-    {"source": "/", "destination": {"service": "web", "path": "/index.html"}},
-    {"source": "/api/:path*", "destination": {"service": "api"}},
-    {"source": "/docs", "destination": {"service": "api"}},
-    {"source": "/docs/:path*", "destination": {"service": "api"}},
-    {"source": "/redoc", "destination": {"service": "api"}},
-    {"source": "/openapi.json", "destination": {"service": "api"}},
-    {"source": "/assets/:path*", "destination": {"service": "web"}},
-    {"source": "/:path*", "destination": {"service": "web", "path": "/index.html"}}
+    {
+      "source": "/api/:path*",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/docs",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/docs/:path*",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/redoc",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/openapi.json",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "web"
+      }
+    }
   ]
 }

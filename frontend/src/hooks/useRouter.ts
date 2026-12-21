@@ -20,7 +20,7 @@ export function parseRoute(pathname: string, search = ''): RouteMatch {
   if (clean === '/watchlist') return { page: 'watchlist' }
   if (clean === '/research') return { page: 'research', ticker: params.get('ticker')?.toUpperCase() || undefined }
   if (clean === '/portfolio') return { page: 'portfolio' }
-  if (clean === '/quant') return { page: 'quant', ticker: params.get('ticker')?.toUpperCase() || undefined }
+  if (clean === '/quant' || clean === '/quant-lab') return { page: 'quant', ticker: params.get('ticker')?.toUpperCase() || undefined }
   if (clean === '/pricing') return { page: 'pricing' }
   if (clean === '/account' || clean === '/signin' || clean === '/signup') return { page: 'account' }
   if (clean.startsWith('/equity/')) {
