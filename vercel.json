@@ -24,9 +24,11 @@
   "rewrites": [
     {"source": "/", "destination": {"service": "web", "path": "/index.html"}},
     {"source": "/api/:path*", "destination": {"service": "api"}},
+    {"source": "/docs", "destination": {"service": "api"}},
     {"source": "/docs/:path*", "destination": {"service": "api"}},
     {"source": "/redoc", "destination": {"service": "api"}},
     {"source": "/openapi.json", "destination": {"service": "api"}},
-    {"source": "/:path*", "destination": {"service": "web"}}
+    {"source": "/assets/:path*", "destination": {"service": "web"}},
+    {"source": "/:path*", "destination": {"service": "web", "path": "/index.html"}}
   ]
 }
