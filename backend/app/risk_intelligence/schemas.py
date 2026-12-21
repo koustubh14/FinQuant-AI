@@ -166,7 +166,7 @@ class PortfolioHolding(BaseModel):
 class PortfolioRiskRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
-    holdings: list[PortfolioHolding] = Field(min_length=1, max_length=25)
+    holdings: list[PortfolioHolding] = Field(min_length=1, max_length=30)
     cash_weight: float = Field(default=0.0, ge=0.0, le=1.0)
     period: Literal["1y", "2y", "5y"] = "5y"
     return_definition: ReturnDefinition = "simple"
@@ -252,7 +252,7 @@ class HypotheticalShock(BaseModel):
 class StressTestRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
-    holdings: list[PortfolioHolding] = Field(min_length=1, max_length=25)
+    holdings: list[PortfolioHolding] = Field(min_length=1, max_length=30)
     cash_weight: float = Field(default=0.0, ge=0.0, le=1.0)
     period: Literal["1y", "2y", "5y"] = "5y"
     hypothetical_scenarios: list[HypotheticalShock] = Field(default_factory=list, max_length=10)
@@ -302,7 +302,7 @@ class VaRBacktestResult(BaseModel):
 class PortfolioValidateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
-    holdings: list[PortfolioHolding] = Field(min_length=1, max_length=25)
+    holdings: list[PortfolioHolding] = Field(min_length=1, max_length=30)
     cash_weight: float = Field(default=0.0, ge=0.0, le=1.0)
     period: Literal["1y", "2y", "5y"] = "5y"
     train_window: int = Field(default=252, ge=60, le=750)

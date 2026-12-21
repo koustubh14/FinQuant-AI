@@ -1,22 +1,14 @@
 import { Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { searchMarkets } from '../services/api'
-import type { MarketSearchResult } from '../types'
-
-const QUICK_ISSUERS: MarketSearchResult[] = [
-  { symbol: 'RELIANCE', yahoo_symbol: 'RELIANCE.NS', name: 'Reliance Industries Limited', exchange: 'NSE/BSE', sector: 'Energy & Conglomerate', isin: 'INE002A01018', in_research_corpus: true, is_active: true, provider: 'finquant_registry' },
-  { symbol: 'TCS', yahoo_symbol: 'TCS.NS', name: 'Tata Consultancy Services Limited', exchange: 'NSE/BSE', sector: 'Information Technology', isin: 'INE467B01029', in_research_corpus: true, is_active: true, provider: 'finquant_registry' },
-  { symbol: 'INFY', yahoo_symbol: 'INFY.NS', name: 'Infosys Limited', exchange: 'NSE/BSE', sector: 'Information Technology', isin: 'INE009A01021', in_research_corpus: true, is_active: true, provider: 'finquant_registry' },
-  { symbol: 'HDFCBANK', yahoo_symbol: 'HDFCBANK.NS', name: 'HDFC Bank Limited', exchange: 'NSE/BSE', sector: 'Financial Services', isin: 'INE040A01034', in_research_corpus: true, is_active: true, provider: 'finquant_registry' },
-  { symbol: 'TMPV', yahoo_symbol: 'TMPV.NS', name: 'Tata Motors Passenger Vehicles Limited', exchange: 'NSE/BSE', sector: 'Automobiles', isin: 'INE155A01022', in_research_corpus: true, is_active: true, provider: 'finquant_registry' },
-  { symbol: 'TMCV', yahoo_symbol: 'TMCV.NS', name: 'Tata Motors Limited (Commercial Vehicles)', exchange: 'NSE/BSE', sector: 'Automobiles', isin: 'INE1TAE01010', in_research_corpus: true, is_active: true, provider: 'finquant_registry' },
-]
+import { searchSecurities } from '../services/api'
+import type { SecuritySummary } from '../types'
 
 export function GlobalSearch({ onSelect }: { onSelect: (symbol: string) => void }) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
-  const [results, setResults] = useState<MarketSearchResult[]>(QUICK_ISSUERS)
+  const [results, setResults] = useState<SecuritySummary[]>([])
+  const [total, setTotal] = useState(0)
   const [activeIdx, setActiveIdx] = useState(0)
   const [loading, setLoading] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -51,28 +43,25 @@ export function GlobalSearch({ onSelect }: { onSelect: (symbol: string) => void 
   useEffect(() => {
     const q = query.trim()
     if (!q) {
-      setResults(QUICK_ISSUERS)
+      setResults([])
+      setTotal(0)
       setActiveIdx(0)
       return
     }
-    const localMatches = QUICK_ISSUERS.filter(
-      (i) =>
-        i.symbol.toLowerCase().includes(q.toLowerCase()) ||
-        i.name.toLowerCase().includes(q.toLowerCase()),
-    )
-    setResults(localMatches)
-    setActiveIdx(0)
     const timer = window.setTimeout(() => {
       setLoading(true)
-      searchMarkets(q)
+      searchSecurities(q, { limit: 10, include_sme: true, include_historical: true })
         .then((res) => {
-          if (res.results.length > 0) setResults(res.results)
+          setResults(res.results)
+          setTotal(res.total_matching)
+          setActiveIdx(0)
         })
         .catch(() => {
-          // keep local matches gracefully
+          setResults([])
+          setTotal(0)
         })
         .finally(() => setLoading(false))
-    }, 220)
+    }, 180)
     return () => window.clearTimeout(timer)
   }, [query])
 
@@ -96,7 +85,8 @@ export function GlobalSearch({ onSelect }: { onSelect: (symbol: string) => void 
       setActiveIdx((i) => Math.max(i - 1, 0))
     } else if (e.key === 'Enter' && results[activeIdx]) {
       e.preventDefault()
-      commit(results[activeIdx].symbol)
+      const item = results[activeIdx]
+      commit(item.nse_symbol || item.bse_symbol || item.bse_scrip_code || item.security_id)
     }
   }
 
@@ -113,7 +103,7 @@ export function GlobalSearch({ onSelect }: { onSelect: (symbol: string) => void 
           setOpen(true)
         }}
         onKeyDown={onKeyDown}
-        placeholder="Search equity or ticker…"
+        placeholder="Search Indian equities or ISIN…"
         aria-label="Global equity search"
         aria-expanded={open}
         aria-autocomplete="list"
@@ -121,35 +111,45 @@ export function GlobalSearch({ onSelect }: { onSelect: (symbol: string) => void 
       <kbd className="search-kbd" aria-hidden="true">/</kbd>
       {open ? (
         <div className="search-dropdown" role="listbox" aria-label="Search results">
-          {loading ? <div className="search-empty muted tiny">Searching provider…</div> : null}
-          {results.length === 0 ? (
+          {!query.trim() ? (
+            <div className="search-empty muted tiny">
+              Type a company name, NSE/BSE ticker, or ISIN (e.g. ICICI Bank, SBIN, ITC, INE002A01018).
+            </div>
+          ) : null}
+          {loading ? <div className="search-empty muted tiny">Searching NSE/BSE security master…</div> : null}
+          {query.trim() && !loading && results.length === 0 ? (
             <div className="search-empty muted small">No matching equities found.</div>
-          ) : (
-            results.map((item, idx) => (
+          ) : null}
+          {results.map((item, idx) => {
+            const sym = item.nse_symbol || item.bse_symbol || item.bse_scrip_code || item.security_id
+            return (
               <button
-                key={`${item.symbol}-${item.exchange}`}
+                key={item.security_id}
                 type="button"
                 role="option"
                 aria-selected={idx === activeIdx}
                 className={`search-option${idx === activeIdx ? ' active' : ''}`}
                 onMouseEnter={() => setActiveIdx(idx)}
-                onClick={() => commit(item.symbol)}
+                onClick={() => commit(sym)}
               >
-                <div>
-                  <span className="search-sym">{item.symbol}</span>
-                  <span className="search-name muted">{item.name}</span>
+                <div style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <span className="search-sym">{sym}</span>
+                  <span className="search-name muted">{item.legal_name}</span>
                 </div>
                 <div className="search-meta">
-                  {item.in_research_corpus ? (
+                  {item.research_coverage.in_research_corpus ? (
                     <span className="pill-subtle">Filings</span>
                   ) : null}
+                  {item.is_sme ? <span className="tag">SME</span> : null}
                   <span className="muted tiny">{item.exchange}</span>
                 </div>
               </button>
-            ))
-          )}
+            )
+          })}
           <div className="search-footer muted tiny">
-            Tracked Indian issuer registry first · Not complete NSE/BSE coverage
+            {query.trim()
+              ? `${total.toLocaleString('en-IN')} match(es) · NSE/BSE security master`
+              : 'Full NSE ordinary-equity security master (BSE-only importable via CLI)'}
           </div>
         </div>
       ) : null}

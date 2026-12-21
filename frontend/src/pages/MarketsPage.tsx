@@ -1,9 +1,9 @@
-import { ArrowDownRight, ArrowUpDown, ArrowUpRight, RefreshCw, Star } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, RefreshCw, Star } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { DataFreshnessBadge } from '../components/DataFreshnessBadge'
 import { Sparkline } from '../components/Sparkline'
-import { getMarketsOverview } from '../services/api'
-import type { MarketOverviewResponse, MarketQuote } from '../types'
+import { getMarketsOverview, getMarketsQuotes, listSecurities } from '../services/api'
+import type { MarketOverviewResponse, MarketQuote, SecurityListResponse } from '../types'
 
 interface MarketsPageProps {
   navigate: (to: string) => void
@@ -12,7 +12,7 @@ interface MarketsPageProps {
   onNoticeChange?: (notice: string | null) => void
 }
 
-type SortKey = 'symbol' | 'price' | 'daily_change_pct' | 'return_1w_pct' | 'return_1m_pct' | 'return_3m_pct' | 'volume'
+const EXPLORER_PAGE_SIZE = 12
 
 function fmtNum(v: number | null | undefined, digits = 2, prefix = ''): string {
   if (v == null || !Number.isFinite(v)) return '—'
@@ -53,12 +53,20 @@ export function MarketsPage({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [moverTab, setMoverTab] = useState<'gainers' | 'decliners' | 'active'>('gainers')
+
+  // Paginated Full-Universe Security Explorer state (quotes fetched lazily per visible page ONLY)
   const [query, setQuery] = useState('')
-  const [sector, setSector] = useState('ALL')
+  const [exchange, setExchange] = useState('ALL')
+  const [segment, setSegment] = useState('MAINBOARD')
+  const [status, setStatus] = useState('active')
   const [onlyWatchlist, setOnlyWatchlist] = useState(false)
-  const [dirFilter, setDirFilter] = useState<'all' | 'up' | 'down'>('all')
-  const [sortKey, setSortKey] = useState<SortKey>('daily_change_pct')
-  const [sortAsc, setSortAsc] = useState(false)
+  const [cursorStack, setCursorStack] = useState<Array<string | null>>([null])
+  const [secList, setSecList] = useState<SecurityListResponse | null>(null)
+  const [secLoading, setSecLoading] = useState(true)
+  const [pageQuotes, setPageQuotes] = useState<Record<string, MarketQuote>>({})
+  const [quotesLoading, setQuotesLoading] = useState(false)
+
+  const currentCursor = cursorStack[cursorStack.length - 1] ?? null
 
   const load = () => {
     setLoading(true)
@@ -79,52 +87,72 @@ export function MarketsPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const sectors = useMemo(() => {
-    const s = new Set<string>()
-    data?.equities.forEach((q) => {
-      if (q.sector) s.add(q.sector)
-    })
-    return ['ALL', ...Array.from(s).sort()]
-  }, [data])
+  useEffect(() => {
+    if (onlyWatchlist) return
+    let active = true
+    setSecLoading(true)
+    const timer = window.setTimeout(() => {
+      listSecurities({
+        q: query.trim() || undefined,
+        exchange,
+        segment: segment === 'ALL' ? undefined : segment,
+        include_sme: segment === 'ALL' || segment === 'SME',
+        listing_status: status,
+        limit: EXPLORER_PAGE_SIZE,
+        cursor: currentCursor,
+      })
+        .then((res) => {
+          if (active) setSecList(res)
+        })
+        .catch(() => {
+          if (active) setSecList(null)
+        })
+        .finally(() => {
+          if (active) setSecLoading(false)
+        })
+    }, query ? 200 : 0)
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+    }
+  }, [query, exchange, segment, status, currentCursor, onlyWatchlist])
 
-  const hasMarketCap = useMemo(
-    () => Boolean(data?.equities.some((q) => q.market_cap != null && q.market_cap > 0)),
-    [data],
-  )
+  // Fetch live dev quotes ONLY for the currently visible page (max 12 symbols)
+  useEffect(() => {
+    const rows = secList?.items ?? []
+    if (!rows.length || onlyWatchlist) return
+    const syms = rows
+      .filter((s) => s.is_active)
+      .map((s) => (s.nse_symbol ? s.nse_symbol : s.bse_symbol ? `${s.bse_symbol}.BO` : ''))
+      .filter(Boolean)
+      .slice(0, EXPLORER_PAGE_SIZE)
+    if (!syms.length) return
+    let active = true
+    setQuotesLoading(true)
+    getMarketsQuotes(syms)
+      .then((res) => {
+        if (!active) return
+        const map: Record<string, MarketQuote> = {}
+        res.quotes.forEach((q) => {
+          map[q.symbol.toUpperCase()] = q
+        })
+        setPageQuotes((prev) => ({ ...prev, ...map }))
+      })
+      .catch(() => {
+        // leave quotes unavailable gracefully
+      })
+      .finally(() => {
+        if (active) setQuotesLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [secList, onlyWatchlist])
+
   const hasVolume = useMemo(
     () => Boolean(data?.equities.some((q) => q.volume != null && q.volume > 0)),
     [data],
   )
-
-  const filteredEquities = useMemo(() => {
-    let rows = data?.equities ?? []
-    const q = query.trim().toLowerCase()
-    if (q) {
-      rows = rows.filter(
-        (r) =>
-          r.symbol.toLowerCase().includes(q) ||
-          r.name.toLowerCase().includes(q) ||
-          (r.sector || '').toLowerCase().includes(q),
-      )
-    }
-    if (sector !== 'ALL') rows = rows.filter((r) => r.sector === sector)
-    if (onlyWatchlist) rows = rows.filter((r) => watchlistHas(r.symbol))
-    if (dirFilter === 'up') rows = rows.filter((r) => (r.daily_change_pct ?? 0) > 0)
-    if (dirFilter === 'down') rows = rows.filter((r) => (r.daily_change_pct ?? 0) < 0)
-
-    const copy = [...rows]
-    copy.sort((a, b) => {
-      const av = a[sortKey]
-      const bv = b[sortKey]
-      if (sortKey === 'symbol') {
-        return sortAsc ? a.symbol.localeCompare(b.symbol) : b.symbol.localeCompare(a.symbol)
-      }
-      const an = av == null ? -Infinity : Number(av)
-      const bn = bv == null ? -Infinity : Number(bv)
-      return sortAsc ? an - bn : bn - an
-    })
-    return copy
-  }, [data, query, sector, onlyWatchlist, dirFilter, sortKey, sortAsc, watchlistHas])
 
   const moversList = useMemo(() => {
     const valid = (data?.equities ?? []).filter((q) => q.price != null && q.daily_change_pct != null)
@@ -137,13 +165,11 @@ export function MarketsPage({
     return [...(data?.equities ?? [])].filter((q) => q.volume != null && q.volume > 0).sort((a, b) => (b.volume ?? 0) - (a.volume ?? 0))
   }, [data, moverTab])
 
-  const toggleSort = (key: SortKey) => {
-    if (sortKey === key) setSortAsc((v) => !v)
-    else {
-      setSortKey(key)
-      setSortAsc(key === 'symbol')
-    }
-  }
+  const visibleRows = useMemo(() => {
+    const raw = secList?.items ?? []
+    if (!onlyWatchlist) return raw
+    return raw.filter((s) => watchlistHas(s.nse_symbol || s.bse_symbol || s.security_id))
+  }, [secList, onlyWatchlist, watchlistHas])
 
   const tileStyle = (q: MarketQuote) => {
     const pct = q.daily_change_pct
@@ -153,6 +179,7 @@ export function MarketsPage({
     return { background: 'var(--surface-2)', color: 'var(--text)' }
   }
 
+  const resetPaging = () => setCursorStack([null])
   const sum = data?.tracked_universe_summary
 
   return (
@@ -162,7 +189,7 @@ export function MarketsPage({
           <p className="eyebrow">INDIAN EQUITY INTELLIGENCE</p>
           <h1>Indian Markets, Decoded.</h1>
           <p>
-            Explore equity markets, track company performance and discover the evidence behind financial movements.
+            Explore equity markets, discover thousands of Indian listed companies and inspect the filing evidence behind financial movements.
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -170,8 +197,8 @@ export function MarketsPage({
             <RefreshCw size={14} aria-hidden="true" />
             {loading ? 'Refreshing…' : 'Refresh'}
           </button>
-          <button type="button" className="btn btn-primary" onClick={() => navigate('/research')}>
-            Filings to Insight →
+          <button type="button" className="btn btn-primary" onClick={() => navigate('/portfolio')}>
+            Portfolio Builder →
           </button>
         </div>
       </div>
@@ -179,15 +206,6 @@ export function MarketsPage({
       {error ? (
         <div className="error-box" role="alert">
           <strong>Market overview could not be loaded.</strong> {error}
-        </div>
-      ) : null}
-
-      {data && data.partial_failures.length > 0 ? (
-        <div className="card" style={{ borderColor: 'var(--warning-border)', background: 'var(--warning-bg)', padding: '10px 14px' }}>
-          <span className="small" style={{ color: 'var(--warning)' }}>
-            Partial data notice: {data.partial_failures.length} symbol(s) unavailable (
-            {data.partial_failures.map((f) => f.symbol).join(', ')}). Remaining quotes rendered normally.
-          </span>
         </div>
       ) : null}
 
@@ -234,12 +252,12 @@ export function MarketsPage({
             ))}
       </section>
 
-      {/* 2. Tracked-Universe Summary */}
+      {/* 2. Research-Tracked Subset Summary (honestly scoped) */}
       {sum ? (
-        <section aria-label="Tracked universe summary">
+        <section aria-label="Tracked research subset summary">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
             <span className="small muted" style={{ fontWeight: 600 }}>
-              {sum.label} — does not represent the entire NSE/BSE market
+              {sum.label} — research subset only, not full-market breadth
             </span>
             <span className="tiny muted">Latest observation: {fmtIst(sum.latest_as_of_ist)}</span>
           </div>
@@ -257,13 +275,13 @@ export function MarketsPage({
               <strong className="num">{sum.unchanged} / {sum.unavailable}</strong>
             </div>
             <div className="sentiment-cell">
-              <span>Top Gainer (Tracked)</span>
+              <span>Top Gainer (Subset)</span>
               <strong className="num positive">
                 {sum.top_gainer ? `${sum.top_gainer.symbol} +${sum.top_gainer.daily_change_pct?.toFixed(2)}%` : '—'}
               </strong>
             </div>
             <div className="sentiment-cell">
-              <span>Top Decliner (Tracked)</span>
+              <span>Top Decliner (Subset)</span>
               <strong className="num negative">
                 {sum.top_decliner ? `${sum.top_decliner.symbol} ${sum.top_decliner.daily_change_pct?.toFixed(2)}%` : '—'}
               </strong>
@@ -272,7 +290,7 @@ export function MarketsPage({
         </section>
       ) : null}
 
-      {/* 3. Movers & Heatmap Side-by-Side */}
+      {/* 3. Research Subset Movers & Heatmap */}
       <div className="movers-grid">
         <section className="card" style={{ marginBottom: 0 }}>
           <div className="panel-head" style={{ marginBottom: 12 }}>
@@ -335,7 +353,7 @@ export function MarketsPage({
             <div>
               <h2>Tracked Universe Heatmap</h2>
               <p className="tiny muted" style={{ margin: '2px 0 0' }}>
-                Equal-sized tiles (no invented market-cap weights) · Colored by daily % change
+                Equal-sized tiles (research-tracked subset) · Colored by daily % change
               </p>
             </div>
             <span className="tiny muted">{fmtIst(sum?.latest_as_of_ist)}</span>
@@ -357,50 +375,73 @@ export function MarketsPage({
               </button>
             ))}
           </div>
-          <div className="tiny muted" style={{ display: 'flex', gap: 14, marginTop: 12, flexWrap: 'wrap' }}>
-            <span>■ Positive daily change</span>
-            <span>■ Negative daily change</span>
-            <span>■ Unavailable / flat</span>
-          </div>
         </section>
       </div>
 
-      {/* 4. Interactive Equity Table */}
-      <section className="card" aria-label="Interactive tracked equity table">
+      {/* 4. Paginated Full Indian Equity Explorer */}
+      <section className="card" aria-label="Full Indian equity directory">
         <div className="panel-head">
           <div>
-            <h2>Tracked Equities</h2>
+            <h2>Indian Equity Directory</h2>
             <p className="tiny muted" style={{ margin: '2px 0 0' }}>
-              Click any company to open its full Equity Profile, financials, filings &amp; quantitative diagnostics.
+              Paginated across the full security master · Quotes fetched on-demand for visible rows only {quotesLoading ? '(refreshing quotes…)' : ''}
             </p>
           </div>
-          <span className="tag">{filteredEquities.length} shown</span>
+          <span className="tag">
+            {secList ? `${secList.total_matching.toLocaleString('en-IN')} matching` : '…'}
+          </span>
         </div>
 
-        <div className="table-toolbar">
+        <div className="table-toolbar" style={{ flexWrap: 'wrap', gap: 8 }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <input
               type="search"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter ticker or company…"
+              onChange={(e) => {
+                setQuery(e.target.value)
+                resetPaging()
+              }}
+              placeholder="Search ticker, name, or ISIN…"
               aria-label="Filter equity table"
-              style={{ width: 210 }}
+              style={{ width: 230 }}
             />
-            <select value={sector} onChange={(e) => setSector(e.target.value)} aria-label="Filter by sector">
-              {sectors.map((s) => (
-                <option key={s} value={s}>
-                  {s === 'ALL' ? 'All sectors' : s}
-                </option>
-              ))}
+            <select value={exchange} onChange={(e) => { setExchange(e.target.value); resetPaging() }} aria-label="Filter by exchange">
+              <option value="ALL">All Exchanges</option>
+              <option value="NSE">NSE</option>
+              <option value="BSE">BSE</option>
+              <option value="BOTH">Both</option>
             </select>
-          </div>
-          <div className="filter-pills">
-            <button type="button" className={`filter-pill${dirFilter === 'all' ? ' active' : ''}`} onClick={() => setDirFilter('all')}>All</button>
-            <button type="button" className={`filter-pill${dirFilter === 'up' ? ' active' : ''}`} onClick={() => setDirFilter('up')}>Gainers</button>
-            <button type="button" className={`filter-pill${dirFilter === 'down' ? ' active' : ''}`} onClick={() => setDirFilter('down')}>Decliners</button>
+            <select value={segment} onChange={(e) => { setSegment(e.target.value); resetPaging() }} aria-label="Filter by segment">
+              <option value="MAINBOARD">Mainboard</option>
+              <option value="SME">SME</option>
+              <option value="ALL">Mainboard + SME</option>
+            </select>
+            <select value={status} onChange={(e) => { setStatus(e.target.value); resetPaging() }} aria-label="Filter by listing status">
+              <option value="active">Active</option>
+              <option value="historical">Historical</option>
+              <option value="all">All</option>
+            </select>
             <button type="button" className={`filter-pill${onlyWatchlist ? ' active' : ''}`} onClick={() => setOnlyWatchlist((v) => !v)}>
-              Watchlist only
+              Watchlist only (page)
+            </button>
+          </div>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={cursorStack.length <= 1 || secLoading}
+              onClick={() => setCursorStack((s) => s.slice(0, -1))}
+            >
+              <ChevronLeft size={14} /> Prev
+            </button>
+            <span className="tiny muted num">Page {cursorStack.length}</span>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={!secList?.next_cursor || secLoading}
+              onClick={() => setCursorStack((s) => [...s, secList?.next_cursor ?? null])}
+            >
+              Next <ChevronRight size={14} />
             </button>
           </div>
         </div>
@@ -410,105 +451,69 @@ export function MarketsPage({
             <thead>
               <tr>
                 <th style={{ width: 32 }} aria-label="Watchlist" />
-                <th>
-                  <button type="button" className="sort-btn" onClick={() => toggleSort('symbol')}>
-                    Company <ArrowUpDown size={11} />
-                  </button>
-                </th>
+                <th>Company</th>
+                <th>Exchange</th>
+                <th>ISIN</th>
                 <th>Sector</th>
-                <th className="r">
-                  <button type="button" className="sort-btn" onClick={() => toggleSort('price')}>
-                    Price <ArrowUpDown size={11} />
-                  </button>
-                </th>
-                <th className="r">Daily</th>
-                <th className="r">
-                  <button type="button" className="sort-btn" onClick={() => toggleSort('daily_change_pct')}>
-                    Daily % <ArrowUpDown size={11} />
-                  </button>
-                </th>
-                <th className="r">
-                  <button type="button" className="sort-btn" onClick={() => toggleSort('return_1w_pct')}>
-                    1W % <ArrowUpDown size={11} />
-                  </button>
-                </th>
-                <th className="r">
-                  <button type="button" className="sort-btn" onClick={() => toggleSort('return_1m_pct')}>
-                    1M % <ArrowUpDown size={11} />
-                  </button>
-                </th>
-                <th className="r">
-                  <button type="button" className="sort-btn" onClick={() => toggleSort('return_3m_pct')}>
-                    3M % <ArrowUpDown size={11} />
-                  </button>
-                </th>
-                {hasMarketCap ? <th className="r">Mkt Cap</th> : null}
-                {hasVolume ? (
-                  <th className="r">
-                    <button type="button" className="sort-btn" onClick={() => toggleSort('volume')}>
-                      Volume <ArrowUpDown size={11} />
-                    </button>
-                  </th>
-                ) : null}
+                <th className="r">Price</th>
+                <th className="r">Daily %</th>
                 <th className="r">Trend</th>
-                <th>Freshness</th>
+                <th>Status / Freshness</th>
               </tr>
             </thead>
             <tbody>
-              {filteredEquities.length === 0 ? (
-                <tr>
-                  <td colSpan={13} className="muted small" style={{ textAlign: 'center', padding: 24 }}>
-                    No equities match the active filters.
-                  </td>
-                </tr>
+              {secLoading ? (
+                <tr><td colSpan={9} className="muted small" style={{ textAlign: 'center', padding: 24 }}>Loading securities…</td></tr>
+              ) : visibleRows.length === 0 ? (
+                <tr><td colSpan={9} className="muted small" style={{ textAlign: 'center', padding: 24 }}>No equities match the active filters.</td></tr>
               ) : (
-                filteredEquities.map((q) => {
-                  const starred = watchlistHas(q.symbol)
+                visibleRows.map((sec) => {
+                  const sym = sec.nse_symbol || sec.bse_symbol || sec.bse_scrip_code || sec.security_id
+                  const q = pageQuotes[sym.toUpperCase()]
+                  const starred = watchlistHas(sym)
                   return (
                     <tr
-                      key={q.symbol}
+                      key={sec.security_id}
                       className="clickable-row"
-                      onClick={() => navigate(`/equity/${encodeURIComponent(q.symbol)}`)}
+                      onClick={() => navigate(`/equity/${encodeURIComponent(sym)}`)}
                     >
                       <td onClick={(e) => e.stopPropagation()}>
                         <button
                           type="button"
                           className={`star-btn${starred ? ' starred' : ''}`}
-                          aria-label={starred ? `Remove ${q.symbol} from watchlist` : `Add ${q.symbol} to watchlist`}
-                          onClick={() => watchlistToggle(q.symbol)}
+                          aria-label={starred ? `Remove ${sym} from watchlist` : `Add ${sym} to watchlist`}
+                          onClick={() => watchlistToggle(sym)}
                         >
                           <Star size={15} fill={starred ? 'currentColor' : 'none'} />
                         </button>
                       </td>
                       <td>
-                        <div style={{ fontWeight: 600 }}>{q.name}</div>
-                        <div className="tiny muted mono">{q.symbol} · {q.exchange}</div>
+                        <div style={{ fontWeight: 600, display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                          <span>{sec.legal_name}</span>
+                          {sec.research_coverage.in_research_corpus ? <span className="pill-subtle">Filings</span> : null}
+                          {sec.is_sme ? <span className="tag">SME</span> : null}
+                        </div>
+                        <div className="tiny muted mono">{sym} · {sec.market_segment}</div>
                       </td>
-                      <td className="small muted">{q.sector || '—'}</td>
-                      <td className="r num" style={{ fontWeight: 600 }}>{fmtNum(q.price, 2, '₹')}</td>
-                      <td className={`r num ${pctClass(q.daily_change) === 'up' ? 'positive' : pctClass(q.daily_change) === 'down' ? 'negative' : 'muted'}`}>
-                        {q.daily_change != null ? `${q.daily_change > 0 ? '+' : ''}${fmtNum(q.daily_change, 2)}` : '—'}
-                      </td>
+                      <td><span className="pill-subtle">{sec.exchange}</span></td>
+                      <td className="tiny mono muted">{sec.isin || 'N/A'}</td>
+                      <td className="small muted">{sec.sector || '—'}</td>
+                      <td className="r num" style={{ fontWeight: 600 }}>{fmtNum(q?.price, 2, '₹')}</td>
                       <td className="r">
-                        <span className={`change-pill ${pctClass(q.daily_change_pct)}`}>
-                          {q.daily_change_pct != null ? `${q.daily_change_pct > 0 ? '+' : ''}${q.daily_change_pct.toFixed(2)}%` : '—'}
+                        <span className={`change-pill ${pctClass(q?.daily_change_pct)}`}>
+                          {q?.daily_change_pct != null ? `${q.daily_change_pct > 0 ? '+' : ''}${q.daily_change_pct.toFixed(2)}%` : '—'}
                         </span>
                       </td>
-                      <td className={`r num ${pctClass(q.return_1w_pct) === 'up' ? 'positive' : pctClass(q.return_1w_pct) === 'down' ? 'negative' : 'muted'}`}>
-                        {q.return_1w_pct != null ? `${q.return_1w_pct > 0 ? '+' : ''}${q.return_1w_pct.toFixed(2)}%` : '—'}
-                      </td>
-                      <td className={`r num ${pctClass(q.return_1m_pct) === 'up' ? 'positive' : pctClass(q.return_1m_pct) === 'down' ? 'negative' : 'muted'}`}>
-                        {q.return_1m_pct != null ? `${q.return_1m_pct > 0 ? '+' : ''}${q.return_1m_pct.toFixed(2)}%` : '—'}
-                      </td>
-                      <td className={`r num ${pctClass(q.return_3m_pct) === 'up' ? 'positive' : pctClass(q.return_3m_pct) === 'down' ? 'negative' : 'muted'}`}>
-                        {q.return_3m_pct != null ? `${q.return_3m_pct > 0 ? '+' : ''}${q.return_3m_pct.toFixed(2)}%` : '—'}
-                      </td>
-                      {hasMarketCap ? <td className="r num small muted">{fmtCompact(q.market_cap, '₹')}</td> : null}
-                      {hasVolume ? <td className="r num small muted">{fmtCompact(q.volume)}</td> : null}
                       <td className="r">
-                        <Sparkline data={q.sparkline} positive={(q.daily_change_pct ?? 0) >= 0} width={84} height={24} />
+                        {q?.sparkline?.length ? (
+                          <Sparkline data={q.sparkline} positive={(q.daily_change_pct ?? 0) >= 0} width={80} height={22} />
+                        ) : (
+                          <span className="tiny muted">—</span>
+                        )}
                       </td>
-                      <td><DataFreshnessBadge state={q.freshness} /></td>
+                      <td>
+                        {q ? <DataFreshnessBadge state={q.freshness} /> : <span className="tag">{sec.listing_status}</span>}
+                      </td>
                     </tr>
                   )
                 })

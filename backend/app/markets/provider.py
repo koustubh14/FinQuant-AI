@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 import yfinance as yf
+from curl_cffi import requests as cffi_requests
 
 from app.core.config import settings
 from app.forecast_integrity.calendar import NSE_HOLIDAYS
@@ -20,6 +21,7 @@ from app.markets.schemas import (
     MarketSearchResult,
 )
 from app.research.registry import get_company, load_companies
+from app.securities.api import get_security_store
 
 IST = ZoneInfo("Asia/Kolkata")
 DEV_NOTICE = "Development data source (Yahoo Finance via yfinance), not licensed for commercial redistribution."
@@ -44,7 +46,7 @@ RANGE_TO_YF: dict[HistoryRange, tuple[str, int]] = {
 ALL_RANGES: list[HistoryRange] = ["1W", "1M", "3M", "6M", "1Y", "3Y", "5Y"]
 
 
-def resolve_symbol(raw: str) -> tuple[str, str, str, str, bool]:
+def resolve_symbol(raw: str, exchange: str | None = None) -> tuple[str, str, str, str, bool]:
     """Return (canonical_symbol, yahoo_symbol, name, exchange, is_index)."""
     s = raw.strip().upper()
     if s in INDEX_BY_KEY:
@@ -53,22 +55,41 @@ def resolve_symbol(raw: str) -> tuple[str, str, str, str, bool]:
     for d in INDEX_DEFINITIONS:
         if s == d["yahoo_symbol"].upper():
             return d["symbol"], d["yahoo_symbol"], d["name"], d["exchange"], True
-    base = s.replace(".NS", "").replace(".BO", "")
-    co = get_company(base)
-    if co is not None:
-        yahoo_sym = s if s.endswith((".NS", ".BO")) else f"{co.nse_symbol}.NS"
-        if co.nse_symbol == "TATAMOTORS_LEGACY":
-            yahoo_sym = "TMPV.NS"
-        exch = "BSE" if yahoo_sym.endswith(".BO") else "NSE"
-        return co.nse_symbol, yahoo_sym, co.legal_issuer, exch, False
     if s.startswith("^"):
         return s, s, s, "INDEX", True
+
+    base = s.replace(".NS", "").replace(".BO", "")
+    # Canonical research registry check first for TATAMOTORS_LEGACY safety
+    co = get_company(base)
+    if co is not None and co.nse_symbol == "TATAMOTORS_LEGACY":
+        return co.nse_symbol, "TMPV.NS", co.legal_issuer, "NSE", False
+
+    # Exchange-aware lookup in the full NSE + BSE security master
+    exch_hint = exchange.strip().upper() if exchange else None
+    if s.endswith(".BO"):
+        exch_hint = exch_hint or "BSE"
+    elif s.endswith(".NS"):
+        exch_hint = exch_hint or "NSE"
+    sec_store = get_security_store()
+    sec = sec_store.get_by_symbol(s, exchange=exch_hint)
+    if sec is not None:
+        canon_sym, yahoo_sym, legal_name, resolved_exch, _isin, _active = (
+            sec_store.resolve_to_yahoo(s, exchange=exch_hint)
+        )
+        return canon_sym, yahoo_sym, legal_name, resolved_exch, False
+
+    if co is not None:
+        yahoo_sym = s if s.endswith((".NS", ".BO")) else f"{co.nse_symbol}.NS"
+        exch = "BSE" if yahoo_sym.endswith(".BO") else "NSE"
+        return co.nse_symbol, yahoo_sym, co.legal_issuer, exch, False
     if s.endswith(".BO"):
         return base, s, base, "BSE", False
     if s.endswith(".NS"):
         return base, s, base, "NSE", False
     if "." in s:
         return s, s, s, "GLOBAL", False
+    if exch_hint == "BSE":
+        return base, f"{base}.BO", base, "BSE", False
     return base, f"{base}.NS", base, "NSE", False
 
 
@@ -155,7 +176,9 @@ class MarketDataProvider(ABC):
     def fetch_quote(self, raw_symbol: str) -> MarketQuote: ...
 
     @abstractmethod
-    def fetch_history(self, raw_symbol: str, range_key: HistoryRange) -> MarketHistoryResponse: ...
+    def fetch_history(
+        self, raw_symbol: str, range_key: HistoryRange, exchange: str | None = None
+    ) -> MarketHistoryResponse: ...
 
     @abstractmethod
     def search(self, query: str) -> list[MarketSearchResult]: ...
@@ -175,9 +198,10 @@ class YahooDevProvider(MarketDataProvider):
             pass
 
     def _download_daily(self, yahoo_symbol: str, period: str = "6mo") -> pd.DataFrame:
-        tkr = yf.Ticker(yahoo_symbol)
-        df = tkr.history(period=period, interval="1d", auto_adjust=False, timeout=10)
-        return _normalize_frame(df)
+        with cffi_requests.Session(impersonate="chrome", timeout=10) as session:
+            tkr = yf.Ticker(yahoo_symbol, session=session)
+            df = tkr.history(period=period, interval="1d", auto_adjust=False, timeout=10)
+            return _normalize_frame(df)
 
     def _build_quote_from_frame(
         self,
@@ -191,6 +215,7 @@ class YahooDevProvider(MarketDataProvider):
         market_cap: float | None = None,
     ) -> MarketQuote:
         co = None if is_index else get_company(symbol)
+        sec = None if is_index else get_security_store().get_by_symbol(symbol, exchange=exchange)
         ca_note: str | None = None
         if not is_index and not df.empty:
             df, ca_warns, _ = apply_corporate_action_guard(symbol, df)
@@ -204,11 +229,11 @@ class YahooDevProvider(MarketDataProvider):
                 yahoo_symbol=yahoo_symbol,
                 name=name,
                 exchange=exchange,
-                sector=co.sector if co else None,
-                industry=co.industry if co else None,
-                isin=co.isin if co else None,
+                sector=co.sector if co else (sec.sector if sec else None),
+                industry=co.industry if co else (sec.industry if sec else None),
+                isin=co.isin if co else (sec.isin if sec else None),
                 is_index=is_index,
-                is_active=co.is_active if co else True,
+                is_active=co.is_active if co else (sec.is_active if sec else True),
                 provider=self.provider_name,
                 freshness="Unavailable",
                 commercial_use_licensed=self.commercial_use_licensed,
@@ -242,11 +267,11 @@ class YahooDevProvider(MarketDataProvider):
             yahoo_symbol=yahoo_symbol,
             name=name,
             exchange=exchange,
-            sector=co.sector if co else None,
-            industry=co.industry if co else None,
-            isin=co.isin if co else None,
+            sector=co.sector if co else (sec.sector if sec else None),
+            industry=co.industry if co else (sec.industry if sec else None),
+            isin=co.isin if co else (sec.isin if sec else None),
             is_index=is_index,
-            is_active=co.is_active if co else True,
+            is_active=co.is_active if co else (sec.is_active if sec else True),
             currency="INR" if (exchange in {"NSE", "BSE", "NSE/BSE"} or is_index) else "USD",
             price=round(latest, 2) if latest is not None else None,
             previous_close=round(prev, 2) if prev is not None else None,
@@ -269,17 +294,19 @@ class YahooDevProvider(MarketDataProvider):
     def fetch_quote(self, raw_symbol: str) -> MarketQuote:
         symbol, yahoo_symbol, name, exchange, is_index = resolve_symbol(raw_symbol)
         co = None if is_index else get_company(symbol)
+        sec = None if is_index else get_security_store().get_by_symbol(symbol, exchange=exchange)
         try:
             df = self._download_daily(yahoo_symbol, period="6mo")
             mcap: float | None = None
             if not is_index and not df.empty:
                 try:
-                    fi = yf.Ticker(yahoo_symbol).fast_info
-                    raw_mc = (
-                        fi.get("marketCap")
-                        if hasattr(fi, "get")
-                        else getattr(fi, "market_cap", None)
-                    )
+                    with cffi_requests.Session(impersonate="chrome", timeout=10) as session:
+                        fi = yf.Ticker(yahoo_symbol, session=session).fast_info
+                        raw_mc = (
+                            fi.get("marketCap")
+                            if hasattr(fi, "get")
+                            else getattr(fi, "market_cap", None)
+                        )
                     mc = _clean_float(raw_mc)
                     if mc is not None and mc > 0:
                         mcap = round(mc, 0)
@@ -300,11 +327,11 @@ class YahooDevProvider(MarketDataProvider):
                 yahoo_symbol=yahoo_symbol,
                 name=name,
                 exchange=exchange,
-                sector=co.sector if co else None,
-                industry=co.industry if co else None,
-                isin=co.isin if co else None,
+                sector=co.sector if co else (sec.sector if sec else None),
+                industry=co.industry if co else (sec.industry if sec else None),
+                isin=co.isin if co else (sec.isin if sec else None),
                 is_index=is_index,
-                is_active=co.is_active if co else True,
+                is_active=co.is_active if co else (sec.is_active if sec else True),
                 provider=self.provider_name,
                 freshness="Unavailable",
                 commercial_use_licensed=self.commercial_use_licensed,
@@ -312,8 +339,11 @@ class YahooDevProvider(MarketDataProvider):
                 error=f"Provider fetch failed: {type(exc).__name__}",
             )
 
-    def fetch_history(self, raw_symbol: str, range_key: HistoryRange) -> MarketHistoryResponse:
-        symbol, yahoo_symbol, name, exchange, is_index = resolve_symbol(raw_symbol)
+    def fetch_history(
+        self, raw_symbol: str, range_key: HistoryRange, exchange: str | None = None
+    ) -> MarketHistoryResponse:
+        symbol, yahoo_symbol, name, exch, is_index = resolve_symbol(raw_symbol, exchange=exchange)
+        exchange = exch
         yf_period, take_rows = RANGE_TO_YF[range_key]
         warnings: list[str] = []
         try:
@@ -414,7 +444,35 @@ class YahooDevProvider(MarketDataProvider):
             return []
         results: list[MarketSearchResult] = []
         seen: set[str] = set()
+        # Query full NSE + BSE security master first
+        sec_hits, _total = get_security_store().search(query, limit=12)
+        for sec in sec_hits:
+            sym = sec.nse_symbol or sec.bse_symbol or sec.security_id
+            if sym in seen:
+                continue
+            ys = (
+                sec.listings[0].yahoo_symbol
+                if sec.listings
+                else (f"{sym}.BO" if sec.exchange == "BSE" else f"{sym}.NS")
+            )
+            results.append(
+                MarketSearchResult(
+                    symbol=sym,
+                    yahoo_symbol=ys,
+                    name=sec.legal_name,
+                    exchange=sec.exchange,
+                    sector=sec.sector,
+                    isin=sec.isin,
+                    in_research_corpus=sec.research_coverage.in_research_corpus,
+                    is_active=sec.is_active,
+                    provider="finquant_security_master",
+                )
+            )
+            seen.add(sym)
+        # Supplement with canonical registry only if missed
         for co in load_companies():
+            if co.nse_symbol in seen:
+                continue
             haystack = " ".join([co.nse_symbol, co.legal_issuer, co.sector, *co.aliases]).lower()
             if q in haystack:
                 ys = "TMPV.NS" if co.nse_symbol == "TATAMOTORS_LEGACY" else f"{co.nse_symbol}.NS"
@@ -432,8 +490,8 @@ class YahooDevProvider(MarketDataProvider):
                     )
                 )
                 seen.add(co.nse_symbol)
-        # Supplement with Yahoo Search (best-effort, Indian exchanges prioritized)
-        if len(results) < 8:
+        # Supplement with Yahoo Search only if local master returned fewer than 3 matches
+        if len(results) < 3:
             try:
                 quotes = yf.Search(query, max_results=6, news_count=0).quotes
                 for item in quotes:

@@ -15,7 +15,7 @@
       "functions": {
         "app/main.py": {
           "maxDuration": 180,
-          "includeFiles": "app/rag/data/**",
+          "includeFiles": "app/*/data/**",
           "excludeFiles": "tests/**"
         }
       }

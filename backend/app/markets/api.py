@@ -187,6 +187,7 @@ def markets_history(
     symbol: str,
     response: Response,
     range: HistoryRange = Query(default="3M"),
+    exchange: str | None = Query(default=None, description="Optional NSE or BSE exchange override"),
     provider: MarketDataProvider = Depends(get_market_provider),
     cache: CacheBackend = Depends(get_market_cache),
 ):
@@ -194,11 +195,16 @@ def markets_history(
     sym_clean = symbol.strip().upper()
     if len(sym_clean) > 32:
         raise HTTPException(status_code=400, detail="Symbol too long.")
-    cache_key = f"markets:history:{sym_clean}:{range}"
+    exch_key = (exchange or "AUTO").strip().upper()
+    cache_key = f"markets:history:{sym_clean}:{exch_key}:{range}"
     cached = cache.get(cache_key)
     if cached is not None:
         return MarketHistoryResponse.model_validate(cached)
-    out = provider.fetch_history(sym_clean, range)
+    out = (
+        provider.fetch_history(sym_clean, range, exchange=exchange)
+        if exchange is not None
+        else provider.fetch_history(sym_clean, range)
+    )
     if out.points:
         cache.set(cache_key, out.model_dump(mode="json"), ttl_seconds=120)
     return out

@@ -24,6 +24,7 @@ from app.rag.service import FinancialRAGService
 from app.research.api import router as research_router
 from app.risk_intelligence.api import router as risk_router
 from app.schemas.analysis import AnalysisResult, AnalyzeRequest
+from app.securities.api import router as securities_router
 from app.services.analysis import analyze
 from app.services.storage import AnalysisStore
 
@@ -46,6 +47,7 @@ app.include_router(forecast_router)
 app.include_router(risk_router)
 app.include_router(platform_router)
 app.include_router(markets_router)
+app.include_router(securities_router)
 app.include_router(commercial_router)
 capacity = threading.BoundedSemaphore(4)
 
@@ -123,16 +125,19 @@ def health():
 @app.get("/api/ready")
 def ready():
     from app.platform.report_engine import get_runtime_capabilities
+    from app.securities.store import DEFAULT_SECURITY_MASTER_PATH
 
     caps = get_runtime_capabilities()
     facts_ok = bool(caps["artifacts_present"].get("facts_snapshot_json"))
+    artifacts = dict(caps["artifacts_present"])
+    artifacts["security_master_json"] = DEFAULT_SECURITY_MASTER_PATH.exists()
     return {
         "ready": facts_ok,
         "status": "ready" if facts_ok else "degraded",
         "runtime_environment": caps["runtime_environment"],
         "persistence_enabled": caps["persistence_enabled"],
         "review_auth_mode": caps["review_auth_mode"],
-        "artifacts_present": caps["artifacts_present"],
+        "artifacts_present": artifacts,
     }
 
 

@@ -27,6 +27,10 @@ import type {
   RebalanceComparisonItem,
   RetrievalStrategy,
   RuntimeCapabilities,
+  SecurityListResponse,
+  SecuritySearchResponse,
+  SecurityStatsResponse,
+  SecuritySummary,
   UnifiedResearchReport,
   VaRBacktestResult,
 } from '../types'
@@ -281,10 +285,13 @@ export const getMarketsQuotes = (symbols: string[]) =>
     `/api/markets/quotes?symbols=${encodeURIComponent(symbols.join(','))}`,
   )
 
-export const getMarketsHistory = (symbol: string, range: HistoryRange = '3M') =>
-  requestJson<MarketHistoryResponse>(
-    `/api/markets/history/${encodeURIComponent(symbol)}?range=${encodeURIComponent(range)}`,
+export const getMarketsHistory = (symbol: string, range: HistoryRange = '3M', exchange?: string) => {
+  const params = new URLSearchParams({ range })
+  if (exchange) params.set('exchange', exchange)
+  return requestJson<MarketHistoryResponse>(
+    `/api/markets/history/${encodeURIComponent(symbol)}?${params.toString()}`,
   )
+}
 
 export const searchMarkets = (q: string) =>
   requestJson<{ query: string; results: MarketSearchResult[]; scope_note: string }>(
@@ -319,3 +326,52 @@ export const submitWaitlist = (payload: { email: string; name?: string; role?: s
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   })
+
+// --- Full Indian NSE + BSE Security Master ---
+export const listSecurities = (params: {
+  q?: string
+  exchange?: string
+  segment?: string
+  instrument_type?: string
+  listing_status?: string
+  sector?: string
+  include_sme?: boolean
+  limit?: number
+  cursor?: string | null
+}) => {
+  const sp = new URLSearchParams()
+  if (params.q) sp.set('q', params.q)
+  if (params.exchange) sp.set('exchange', params.exchange)
+  if (params.segment) sp.set('segment', params.segment)
+  if (params.instrument_type) sp.set('instrument_type', params.instrument_type)
+  if (params.listing_status) sp.set('listing_status', params.listing_status)
+  if (params.sector) sp.set('sector', params.sector)
+  if (params.include_sme !== undefined) sp.set('include_sme', String(params.include_sme))
+  if (params.limit !== undefined) sp.set('limit', String(params.limit))
+  if (params.cursor) sp.set('cursor', params.cursor)
+  return requestJson<SecurityListResponse>(`/api/securities?${sp.toString()}`)
+}
+
+export const searchSecurities = (
+  q: string,
+  options: { exchange?: string; segment?: string; include_sme?: boolean; include_historical?: boolean; limit?: number } = {},
+) => {
+  const sp = new URLSearchParams({ q })
+  if (options.exchange) sp.set('exchange', options.exchange)
+  if (options.segment) sp.set('segment', options.segment)
+  if (options.include_sme !== undefined) sp.set('include_sme', String(options.include_sme))
+  if (options.include_historical !== undefined) sp.set('include_historical', String(options.include_historical))
+  if (options.limit !== undefined) sp.set('limit', String(options.limit))
+  return requestJson<SecuritySearchResponse>(`/api/securities/search?${sp.toString()}`)
+}
+
+export const getSecurityById = (securityId: string) =>
+  requestJson<SecuritySummary>(`/api/securities/${encodeURIComponent(securityId)}`)
+
+export const getSecurityBySymbol = (symbol: string, exchange?: string) => {
+  const sp = exchange ? `?exchange=${encodeURIComponent(exchange)}` : ''
+  return requestJson<SecuritySummary>(`/api/securities/by-symbol/${encodeURIComponent(symbol)}${sp}`)
+}
+
+export const getSecurityStats = () =>
+  requestJson<SecurityStatsResponse>('/api/securities/stats')

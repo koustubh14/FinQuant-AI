@@ -10,6 +10,7 @@ import {
   getMarketsHistory,
   getMarketsQuotes,
   getPlatformCompanyOverview,
+  getSecurityBySymbol,
   searchIndiaFilings,
 } from '../services/api'
 import type {
@@ -22,6 +23,7 @@ import type {
   IndiaEvidenceItem,
   MarketHistoryResponse,
   MarketQuote,
+  SecuritySummary,
 } from '../types'
 import { safeUrl } from '../utils'
 
@@ -48,6 +50,7 @@ export function EquityProfilePage({
 }: EquityProfilePageProps) {
   const sym = ticker.toUpperCase()
   const [quote, setQuote] = useState<MarketQuote | null>(null)
+  const [security, setSecurity] = useState<SecuritySummary | null>(null)
   const [overview, setOverview] = useState<CompanyOverviewResponse | null>(null)
   const [range, setRange] = useState<HistoryRange>('3M')
   const [history, setHistory] = useState<MarketHistoryResponse | null>(null)
@@ -76,12 +79,24 @@ export function EquityProfilePage({
     setEvResults([])
     setTab('overview')
 
+    getSecurityBySymbol(sym)
+      .then((sec) => {
+        setSecurity(sec)
+        if (sec.research_coverage.company_id) {
+          getPlatformCompanyOverview(sym)
+            .then(setOverview)
+            .catch(() => setOverview(null))
+        } else {
+          setOverview(null)
+        }
+      })
+      .catch(() => {
+        setSecurity(null)
+        setOverview(null)
+      })
     getMarketsQuotes([sym])
       .then((res) => setQuote(res.quotes[0] ?? null))
       .catch(() => setQuote(null))
-    getPlatformCompanyOverview(sym)
-      .then(setOverview)
-      .catch(() => setOverview(null))
   }, [sym])
 
   useEffect(() => {
@@ -157,20 +172,41 @@ export function EquityProfilePage({
         <div className="profile-head">
           <div>
             <p className="eyebrow">
-              {overview?.context.exchange || quote?.exchange || 'NSE'} · {overview?.sector || quote?.sector || 'Equity'}
+              {security?.exchange || overview?.context.exchange || quote?.exchange || 'NSE'}
+              {security?.market_segment ? ` · ${security.market_segment}` : ''}
+              {' · '}
+              {overview?.sector || security?.sector || quote?.sector || 'Ordinary Equity'}
             </p>
             <h1>
-              {overview?.context.legal_issuer || quote?.name || sym}{' '}
+              {overview?.context.legal_issuer || security?.legal_name || quote?.name || sym}{' '}
               <span className="tag mono">{sym}</span>
+              {security?.is_sme ? <span className="tag" style={{ marginLeft: 6 }}>SME</span> : null}
             </h1>
             <div className="small muted" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginTop: 4 }}>
-              <span>ISIN: <code className="mono">{overview?.context.isin || quote?.isin || 'N/A'}</code></span>
-              <span>{overview?.industry || quote?.industry || ''}</span>
+              <span>ISIN: <code className="mono">{overview?.context.isin || security?.isin || quote?.isin || 'N/A'}</code></span>
+              {security?.listing_date ? <span>Listed: {security.listing_date}</span> : null}
+              {security?.face_value != null ? <span>FV: ₹{security.face_value}</span> : null}
+              <span>Status: <strong>{(security?.listing_status || 'active').toUpperCase()}</strong></span>
+              <span>{overview?.industry || security?.industry || quote?.industry || ''}</span>
               {irUrl ? (
                 <a href={irUrl} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                   Investor Relations <ExternalLink size={12} />
                 </a>
               ) : null}
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+              {security ? <span className="pill-subtle">Market Listing Available</span> : null}
+              <span className="pill-subtle">{quote?.price != null ? 'Market Data Available (Dev)' : 'Market Data Unavailable'}</span>
+              <span className="pill-subtle">
+                {security?.research_coverage.facts_extracted
+                  ? `Financials Indexed (${security.research_coverage.facts_extracted})`
+                  : 'Financial Statements Not Yet Indexed'}
+              </span>
+              <span className="pill-subtle">
+                {security?.research_coverage.filings_extracted
+                  ? `Filings Indexed (${security.research_coverage.filings_extracted})`
+                  : 'Filing Research Not Yet Indexed'}
+              </span>
             </div>
           </div>
 

@@ -642,6 +642,7 @@ export interface PortfolioHoldingInput {
   weight: number;
   sector: string;
   industry: string;
+  exchange?: string;
 }
 
 export interface VaRCVaRMetric {
@@ -701,6 +702,14 @@ export interface PortfolioRiskResponse {
     effective_num_positions: number;
     note: string;
   };
+  provenance: {
+    provider: string;
+    start_date: string | null;
+    end_date: string | null;
+    observations: number;
+    calendar_version: string;
+  };
+  warnings: string[];
 }
 
 export interface VaRBacktestResult {
@@ -1065,4 +1074,123 @@ export interface CommercialPlansResponse {
   payment_provider: string;
   price_note: string;
   waitlist_enabled: boolean;
+}
+
+// --- Full Indian NSE + BSE Security Master ---
+export interface ExchangeListing {
+  exchange: 'NSE' | 'BSE';
+  symbol: string;
+  scrip_code: string | null;
+  series: string | null;
+  segment: 'MAINBOARD' | 'SME';
+  listing_status: 'active' | 'suspended' | 'delisted' | 'historical';
+  listing_date: string | null;
+  delisting_date: string | null;
+  yahoo_symbol: string;
+}
+
+export interface SecurityResearchCoverage {
+  in_research_corpus: boolean;
+  company_id: string | null;
+  filings_registered: number;
+  filings_extracted: number;
+  facts_extracted: number;
+  human_verified_facts: number;
+  accounting_basis: string[];
+  official_ir_url: string | null;
+  status_label: string;
+}
+
+export interface SecuritySummary {
+  security_id: string;
+  issuer_id: string;
+  legal_name: string;
+  display_name: string;
+  nse_symbol: string | null;
+  bse_symbol: string | null;
+  bse_scrip_code: string | null;
+  isin: string | null;
+  exchange: 'NSE' | 'BSE' | 'NSE/BSE';
+  series: string | null;
+  instrument_type: string;
+  security_type: string;
+  market_segment: 'MAINBOARD' | 'SME';
+  listing_status: 'active' | 'suspended' | 'delisted' | 'historical';
+  is_active: boolean;
+  is_sme: boolean;
+  listing_date: string | null;
+  delisting_date: string | null;
+  face_value: number | null;
+  sector: string | null;
+  industry: string | null;
+  aliases: string[];
+  previous_symbols: string[];
+  previous_names: string[];
+  predecessor_id: string | null;
+  successor_ids: string[];
+  listings: ExchangeListing[];
+  source: string;
+  source_version: string;
+  last_verified_at: string;
+  market_data_provider: string;
+  market_data_supported: boolean;
+  commercial_use_licensed: boolean;
+  research_coverage: SecurityResearchCoverage;
+}
+
+export interface SecurityListResponse {
+  items: SecuritySummary[];
+  total_matching: number;
+  limit: number;
+  next_cursor: string | null;
+  snapshot_version: string;
+  last_synced_at: string;
+}
+
+export interface SecuritySearchResponse {
+  query: string;
+  results: SecuritySummary[];
+  total_matching: number;
+  snapshot_version: string;
+}
+
+export interface SecuritySourceProvenance {
+  name: string;
+  url: string;
+  status: 'ok' | 'failed' | 'skipped' | 'local_import';
+  record_count: number;
+  http_status: number | null;
+  error: string | null;
+  retrieved_at: string;
+  licensing_note: string;
+}
+
+export interface SecurityStatsResponse {
+  snapshot_version: string;
+  checksum_sha256: string;
+  last_synced_at: string;
+  age_days: number;
+  is_stale: boolean;
+  stale_threshold_days: number;
+  total_securities: number;
+  unique_issuers: number;
+  active_ordinary_equities: number;
+  nse_listed_count: number;
+  bse_listed_count: number;
+  nse_only_count: number;
+  bse_only_count: number;
+  dual_listed_count: number;
+  mainboard_count: number;
+  sme_count: number;
+  suspended_or_historical_count: number;
+  excluded_non_equity_count: number;
+  missing_isin_count: number;
+  research_covered_issuers: number;
+  filings_indexed_issuers: number;
+  facts_indexed_issuers: number;
+  market_data_provider: string;
+  commercial_use_licensed: boolean;
+  market_data_available_count: number | null;
+  market_data_note: string;
+  sources: SecuritySourceProvenance[];
 }
